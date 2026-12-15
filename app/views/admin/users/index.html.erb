@@ -1,0 +1,40 @@
+<%= page_title "People", "Add someone, then send them their invite link. They choose a password and connect their agent." %>
+<div class="card mb-4 p-4">
+  <%= form_errors(@user) %>
+  <%= form_with model: @user, url: admin_users_path do |form| %>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><%= render "fields", form: form, squads: @squads %></div>
+    <%= form.submit "Add person", class: "btn btn-primary mt-3" %>
+  <% end %>
+</div>
+<div class="card overflow-x-auto">
+  <table class="min-w-full divide-y divide-slate-200">
+    <thead><tr><th class="th">Name</th><th class="th">Squad</th><th class="th">Role</th><th class="th">Agents</th><th class="th">Invite</th><th class="th"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      <% @users.each do |user| %>
+        <tr>
+          <td class="td"><span class="font-medium text-slate-900"><%= user.name %></span><br><span class="text-xs text-slate-500"><%= user.email_address %></span></td>
+          <td class="td"><%= user.squad&.name || "No squad" %></td>
+          <td class="td"><%= user.role == "lead" ? "Squad lead" : user.role.humanize %></td>
+          <td class="td"><%= user.agents.count { |agent| !agent.revoked? } %></td>
+          <td class="td">
+            <% if user.invited? %>
+              <div data-controller="clipboard" class="flex items-center gap-2">
+                <span class="hidden" data-clipboard-target="source"><%= invitation_url(user.generate_token_for(:invitation)) %></span>
+                <button type="button" class="btn btn-sm" data-clipboard-target="button" data-action="clipboard#copy">Copy invite link</button>
+              </div>
+            <% else %>
+              <span class="text-xs text-slate-500">Joined</span>
+            <% end %>
+          </td>
+          <td class="td">
+            <div class="flex justify-end gap-2">
+              <%= link_to "Edit", edit_admin_user_path(user), class: "btn btn-sm" %>
+              <%= button_to "Delete", admin_user_path(user), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Delete #{user.name} and all their entries?" } } unless user == current_user %>
+            </div>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
+<p class="mt-2 text-xs text-slate-500">Invite links work for 14 days and stop working once used.<% if setting.sso_ready? %> People added here can also sign in with <%= setting.sso_label.presence || "SSO" %><%= "; anyone at #{setting.sso_domain_list.to_sentence} gets an account on first sign-in" if setting.sso_domain_list.any? %>.<% end %></p>

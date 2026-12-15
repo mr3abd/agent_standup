@@ -1,0 +1,24 @@
+<%# locals: (form:) %>
+<div class="grid gap-4 sm:grid-cols-2">
+  <div class="sm:col-span-2">
+    <%= form.label :company_name, "Company name", class: "label" %>
+    <%= form.text_field :company_name, class: "input" %>
+  </div>
+  <div>
+    <%= form.label :timezone, "Timezone", class: "label" %>
+    <%= form.select :timezone, ActiveSupport::TimeZone.all.map { |zone| [ zone.to_s, zone.name ] }, {}, class: "input" %>
+  </div>
+  <div>
+    <%= form.label :standup_time, "Stand-up time", class: "label" %>
+    <%= form.time_field :standup_time, class: "input" %>
+    <p class="hint">Shortly after midnight is recommended, so the whole day is in.</p>
+  </div>
+  <div>
+    <%= form.label :same_squad_days, "Compare inside a squad over (days)", class: "label" %>
+    <%= form.number_field :same_squad_days, min: 1, max: 90, class: "input" %>
+  </div>
+  <div>
+    <%= form.label :cross_squad_days, "Compare across squads over (days)", class: "label" %>
+    <%= form.number_field :cross_squad_days, min: 1, max: 90, class: "input" %>
+  </div>
+</div>

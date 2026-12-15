@@ -1,0 +1,15 @@
+<% password_digest = BCrypt::Password.create("password") %>
+
+one:
+  name: Admin One
+  email_address: one@example.com
+  password_digest: <%= password_digest %>
+  role: admin
+  invitation_accepted_at: <%= Time.current.to_fs(:db) %>
+
+two:
+  name: Member Two
+  email_address: two@example.com
+  password_digest: <%= password_digest %>
+  role: member
+  invitation_accepted_at: <%= Time.current.to_fs(:db) %>

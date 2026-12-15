@@ -1,0 +1,13 @@
+<%# locals: (results:) %>
+<% if results %>
+  <div class="mb-4 space-y-2">
+    <% if results.empty? %>
+      <p class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">Nothing to test: no provider is selected.</p>
+    <% end %>
+    <% results.each do |result| %>
+      <p class="rounded-md border px-3 py-2 text-sm <%= result.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-800" %>">
+        <strong><%= result.name %> <%= result.ok ? "works." : "failed." %></strong> <%= result.message %>
+      </p>
+    <% end %>
+  </div>
+<% end %>

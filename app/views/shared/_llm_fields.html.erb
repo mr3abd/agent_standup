@@ -1,0 +1,44 @@
+<%# locals: (form:, setting:) %>
+<div class="grid gap-4 sm:grid-cols-2">
+  <div>
+    <%= form.label :llm_provider, "LLM provider", class: "label" %>
+    <%= form.select :llm_provider, Setting::LLM_PROVIDERS.map { |key, info| [ info[:label], key ] }, { include_blank: "None (rule-based alerts only)" }, class: "input" %>
+    <p class="hint">Judges whether two people's work really overlaps and writes the alert.</p>
+  </div>
+  <div>
+    <%= form.label :llm_model, "Model", class: "label" %>
+    <%= form.text_field :llm_model, class: "input", placeholder: "Leave empty for the provider default" %>
+    <p class="hint">Defaults: <%= Setting::LLM_PROVIDERS.values.map { |info| info[:default_model] }.join(", ") %></p>
+  </div>
+  <div>
+    <%= form.label :llm_api_key, "API key", class: "label" %>
+    <%= form.password_field :llm_api_key, value: "", autocomplete: "off", class: "input", placeholder: setting.llm_api_key.present? ? "Saved. Type to replace" : "" %>
+    <p class="hint">Stored encrypted. Not needed for Ollama.</p>
+  </div>
+  <div>
+    <%= form.label :llm_url, "Server URL (optional)", class: "label" %>
+    <%= form.text_field :llm_url, class: "input", placeholder: "http://localhost:11434 for Ollama" %>
+    <p class="hint">For Ollama, or an OpenAI-compatible endpoint. Not needed for DeepSeek.</p>
+  </div>
+</div>
+
+<div class="mt-6 grid gap-4 border-t border-slate-200 pt-6 sm:grid-cols-2">
+  <div>
+    <%= form.label :embedding_provider, "Embedding provider", class: "label" %>
+    <%= form.select :embedding_provider, Setting::EMBEDDING_PROVIDERS.map { |key, info| [ info[:label], key ] }, { include_blank: "None (keyword matching only)" }, class: "input" %>
+    <p class="hint">Finds similar work even when it is worded differently ("mass import" vs "bulk upload"). Anthropic and DeepSeek have no embedding model, so this is chosen separately.</p>
+  </div>
+  <div>
+    <%= form.label :embedding_model, "Embedding model", class: "label" %>
+    <%= form.text_field :embedding_model, class: "input", placeholder: "Leave empty for the provider default" %>
+    <p class="hint">Changing the model later requires "Re-embed all" in Settings.</p>
+  </div>
+  <div>
+    <%= form.label :embedding_api_key, "Embedding API key", class: "label" %>
+    <%= form.password_field :embedding_api_key, value: "", autocomplete: "off", class: "input", placeholder: setting.embedding_api_key.present? ? "Saved. Type to replace" : "" %>
+  </div>
+  <div>
+    <%= form.label :embedding_url, "Server URL (optional)", class: "label" %>
+    <%= form.text_field :embedding_url, class: "input", placeholder: "http://localhost:11434 for Ollama" %>
+  </div>
+</div>

@@ -1,0 +1,15 @@
+<%# locals: (alert:) %>
+<%= link_to alert_path(alert), class: "card block p-4 hover:border-indigo-300" do %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= severity_badge(alert.severity) %>
+    <%= kind_badge(alert) %>
+    <%= badge(alert.scope_label, "bg-slate-100 text-slate-700") %>
+    <%= status_badge(alert.status) unless alert.status == "open" %>
+    <span class="ml-auto text-xs text-slate-500"><%= ago(alert.last_seen_at || alert.created_at) %></span>
+  </div>
+  <p class="mt-2 font-medium text-slate-900"><%= alert.title %></p>
+  <p class="mt-1 text-sm text-slate-600"><%= truncate(alert.explanation, length: 220) %></p>
+  <p class="mt-2 text-xs text-slate-500">
+    <%= alert.compacts.map { |compact| [ compact.user.name, compact.squad&.name ].compact.join(" · ") }.uniq.join("  ↔  ") %>
+  </p>
+<% end %>

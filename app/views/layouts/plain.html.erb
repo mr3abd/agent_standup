@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head><%= render "layouts/head" %></head>
+  <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <main class="mx-auto w-full max-w-xl px-5 py-12">
+      <p class="mb-6 text-center text-lg font-semibold text-slate-900">Agent Stand-Up</p>
+      <%= render "layouts/flash" %>
+      <%= yield %>
+    </main>
+  </body>
+</html>

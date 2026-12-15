@@ -1,0 +1,8 @@
+<%= form_with url: alerts_path, method: :get, class: "mb-4 flex flex-wrap items-end gap-2", data: { turbo_frame: "_top" } do |form| %>
+  <div><%= form.label :status, class: "label" %><%= form.select :status, [ [ "Active", "" ], [ "Open", "open" ], [ "Acknowledged", "acknowledged" ], [ "Resolved", "resolved" ], [ "Dismissed", "dismissed" ], [ "All", "all" ] ], { selected: @filters[:status] }, class: "input", onchange: "this.form.requestSubmit()" %></div>
+  <div><%= form.label :kind, class: "label" %><%= form.select :kind, Alert::KINDS.map { |key, label| [ label, key ] }, { include_blank: "Any kind", selected: @filters[:kind] }, class: "input", onchange: "this.form.requestSubmit()" %></div>
+  <div><%= form.label :severity, class: "label" %><%= form.select :severity, Alert::SEVERITIES.map { |value| [ value.capitalize, value ] }, { include_blank: "Any severity", selected: @filters[:severity] }, class: "input", onchange: "this.form.requestSubmit()" %></div>
+  <div><%= form.label :scope, "Where", class: "label" %><%= form.select :scope, Alert::SCOPES.map { |key, label| [ label, key ] }, { include_blank: "Anywhere", selected: @filters[:scope] }, class: "input", onchange: "this.form.requestSubmit()" %></div>
+  <div><%= form.label :squad_id, "Squad", class: "label" %><%= form.select :squad_id, @squads.map { |squad| [ squad.name, squad.id ] }, { include_blank: "Any squad", selected: @filters[:squad_id] }, class: "input", onchange: "this.form.requestSubmit()" %></div>
+  <%= link_to "Clear", alerts_path, class: "btn" if @filters.values.any?(&:present?) %>
+<% end %>

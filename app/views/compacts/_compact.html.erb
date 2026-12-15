@@ -1,0 +1,24 @@
+<%# locals: (compact:, shared: nil) %>
+<div class="rounded-md border border-slate-200 bg-white p-3">
+  <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+    <span><%= compact.work_date.to_fs(:long) %></span>
+    <%= status_badge(compact.kind == "planned" ? "planned" : compact.status) %>
+    <% if compact.repository %><span class="font-mono"><%= compact.repository.name %><%= " @ #{compact.branch}" if compact.branch.present? %></span><% end %>
+    <%= link_to "Pull request", compact.pr_url, class: "underline", target: "_blank", rel: "noopener" if compact.pr_url.to_s.start_with?("http") %>
+    <%= link_to "Open", compact_path(compact), class: "ml-auto underline" %>
+  </div>
+  <% if compact.product_summary.present? %><p class="mt-2 text-sm text-slate-900"><span class="font-semibold">Product:</span> <%= compact.product_summary %></p><% end %>
+  <% if compact.tech_summary.present? %><p class="mt-1 text-sm text-slate-700"><span class="font-semibold">Tech:</span> <%= compact.tech_summary %></p><% end %>
+  <% { "artifact" => "Built", "file" => "Files", "topic" => "Topics" }.each do |kind, label| %>
+    <% values = compact.values_for(kind) %>
+    <% if values.any? %>
+      <p class="mt-2 flex flex-wrap items-center gap-1 text-xs text-slate-500">
+        <span class="w-12 shrink-0 font-medium"><%= label %></span>
+        <% values.first(24).each do |value| %>
+          <span class="rounded px-1.5 py-0.5 font-mono <%= shared && shared[kind]&.include?(value) ? "bg-amber-100 text-amber-900 ring-1 ring-amber-300" : "bg-slate-100 text-slate-700" %>"><%= value %></span>
+        <% end %>
+        <% if values.size > 24 %><span>+<%= values.size - 24 %> more</span><% end %>
+      </p>
+    <% end %>
+  <% end %>
+</div>

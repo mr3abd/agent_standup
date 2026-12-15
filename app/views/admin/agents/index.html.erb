@@ -1,0 +1,25 @@
+<%= page_title "Agents", "Every connected coding agent. People connect their own from \"My agents\"." do %>
+  <%= link_to "Connect my agent", new_agent_path, class: "btn btn-primary" %>
+<% end %>
+<% if @agents.empty? %>
+  <div class="card p-8 text-center text-sm text-slate-600">No agents are connected yet.</div>
+<% else %>
+  <div class="card overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead><tr><th class="th">Agent</th><th class="th">Person</th><th class="th">Squad</th><th class="th">Type</th><th class="th">Last sync</th><th class="th">Status</th><th class="th"></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <% @agents.each do |agent| %>
+          <tr>
+            <td class="td font-medium text-slate-900"><%= agent.name %></td>
+            <td class="td"><%= agent.user.name %></td>
+            <td class="td"><%= agent.user.squad&.name || "No squad" %></td>
+            <td class="td"><%= agent.kind_label %></td>
+            <td class="td"><%= ago(agent.last_synced_at) %></td>
+            <td class="td"><%= agent.revoked? ? badge("Revoked", "bg-slate-100 text-slate-600") : agent.synced? ? badge("Connected", "bg-emerald-100 text-emerald-800") : badge("Waiting", "bg-amber-100 text-amber-800") %></td>
+            <td class="td text-right"><%= button_to "Revoke", admin_agent_path(agent), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Revoke #{agent.name}? Its token stops working immediately." } } unless agent.revoked? %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

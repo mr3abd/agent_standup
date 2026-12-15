@@ -1,0 +1,10 @@
+<%= page_title "Edit #{@user.name_was}" do %>
+  <%= link_to "All people", admin_users_path, class: "btn" %>
+<% end %>
+<div class="card max-w-xl p-5">
+  <%= form_errors(@user) %>
+  <%= form_with model: @user, url: admin_user_path(@user) do |form| %>
+    <div class="grid gap-3 sm:grid-cols-2"><%= render "fields", form: form, squads: @squads %></div>
+    <%= form.submit "Save", class: "btn btn-primary mt-4" %>
+  <% end %>
+</div>

@@ -1,0 +1,22 @@
+<%= page_title "Stand-ups", "One run per night at #{setting.standup_time} (#{setting.timezone})." %>
+<% if @standups.empty? %>
+  <div class="card p-8 text-center text-sm text-slate-600">No stand-up has run yet.<%= " You can start one from Settings." if current_user.admin? %></div>
+<% else %>
+  <div class="card overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead><tr><th class="th">Day</th><th class="th">Status</th><th class="th">Entries</th><th class="th">People</th><th class="th">New alerts</th><th class="th">Seen again</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <% @standups.each do |standup| %>
+          <tr>
+            <td class="td font-medium"><%= link_to standup.date.to_fs(:long), standup_path(standup.date), class: "text-indigo-700 hover:underline" %></td>
+            <td class="td"><%= status_badge(standup.status) %></td>
+            <td class="td"><%= standup.stat(:compacts) %></td>
+            <td class="td"><%= standup.stat(:people_synced) %></td>
+            <td class="td"><%= standup.stat(:alerts_new) %></td>
+            <td class="td"><%= standup.stat(:alerts_updated) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

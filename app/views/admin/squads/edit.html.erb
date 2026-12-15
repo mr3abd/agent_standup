@@ -1,0 +1,30 @@
+<%= page_title "Squad #{@squad.name_was}" do %>
+  <%= link_to "All squads", admin_squads_path, class: "btn" %>
+<% end %>
+<div class="grid max-w-4xl gap-4 md:grid-cols-2">
+  <div class="card h-fit p-5">
+    <%= form_errors(@squad) %>
+    <%= form_with model: [ :admin, @squad ] do |form| %>
+      <%= form.label :name, class: "label" %>
+      <div class="flex gap-2"><%= form.text_field :name, required: true, class: "input" %><%= form.submit "Rename", class: "btn btn-primary" %></div>
+    <% end %>
+  </div>
+  <div class="card p-5">
+    <h2 class="mb-3 text-sm font-semibold text-slate-900">Members</h2>
+    <% if @members.empty? %><p class="mb-3 text-sm text-slate-500">No members yet.</p><% end %>
+    <ul class="mb-4 divide-y divide-slate-100">
+      <% @members.each do |user| %>
+        <li class="flex items-center justify-between py-2 text-sm">
+          <span><%= user.name %> <span class="text-slate-500"><%= user.email_address %></span></span>
+          <%= button_to "Remove", admin_squad_path(@squad), method: :patch, params: { remove_user_id: user.id }, class: "btn btn-sm" %>
+        </li>
+      <% end %>
+    </ul>
+    <% if @others.any? %>
+      <%= form_with url: admin_squad_path(@squad), method: :patch, class: "flex gap-2" do |form| %>
+        <%= form.select :add_user_id, @others.map { |user| [ "#{user.name}#{" (now in #{user.squad.name})" if user.squad}", user.id ] }, {}, class: "input" %>
+        <%= form.submit "Add member", class: "btn" %>
+      <% end %>
+    <% end %>
+  </div>
+</div>

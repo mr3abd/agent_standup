@@ -1,0 +1,12 @@
+<%= page_title @agent.name, "#{@agent.kind_label} · created #{ago(@agent.created_at)}" do %>
+  <%= link_to "All my agents", agents_path, class: "btn" %>
+<% end %>
+<div class="card max-w-3xl p-6">
+  <%= render "shared/install", agent: @agent, token: @token %>
+  <% unless @agent.revoked? %>
+    <div class="mt-6 flex items-center gap-2 border-t border-slate-200 pt-4">
+      <%= button_to "Create a new token", regenerate_agent_path(@agent), class: "btn btn-sm", form: { data: { turbo_confirm: "The current token stops working. Continue?" } } %>
+      <%= button_to "Revoke", agent_path(@agent), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Revoke #{@agent.name}?" } } %>
+    </div>
+  <% end %>
+</div>

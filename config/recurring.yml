@@ -1,0 +1,14 @@
+# Recurring jobs, run by Solid Queue in every environment except test.
+default: &default
+  standup_tick:
+    class: StandupTickJob
+    schedule: every 10 minutes
+  clear_solid_queue_finished_jobs:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    schedule: every hour at minute 12
+
+development:
+  <<: *default
+
+production:
+  <<: *default

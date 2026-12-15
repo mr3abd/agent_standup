@@ -1,0 +1,5 @@
+<%# locals: (form:, squads:) %>
+<div><%= form.label :name, class: "label" %><%= form.text_field :name, required: true, class: "input" %></div>
+<div><%= form.label :email_address, "Email", class: "label" %><%= form.email_field :email_address, required: true, class: "input" %></div>
+<div><%= form.label :squad_id, "Squad", class: "label" %><%= form.collection_select :squad_id, squads, :id, :name, { include_blank: "No squad" }, class: "input" %></div>
+<div><%= form.label :role, class: "label" %><%= form.select :role, [ [ "Member", "member" ], [ "Squad lead", "lead" ], [ "Admin", "admin" ] ], {}, class: "input" %></div>

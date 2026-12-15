@@ -1,0 +1,31 @@
+<%= page_title "Repositories", "Only work in these repositories is synced. Anything else stays on the developer's machine." %>
+<div class="card mb-4 p-4">
+  <%= form_errors(@repository) %>
+  <%= form_with model: @repository, url: admin_repositories_path, class: "flex flex-wrap items-end gap-2" do |form| %>
+    <div class="min-w-72 flex-1">
+      <%= form.label :remote_url, "Git remote", class: "label" %>
+      <%= form.text_field :remote_url, required: true, class: "input", placeholder: "git@github.com:acme/app.git" %>
+    </div>
+    <%= form.submit "Register repository", class: "btn btn-primary" %>
+  <% end %>
+  <p class="hint">Paste the output of <code>git remote get-url origin</code>. SSH and HTTPS forms are treated as the same repository.</p>
+</div>
+<% if @repositories.empty? %>
+  <div class="card p-8 text-center text-sm text-slate-600">No repositories registered, so nothing is synced yet.</div>
+<% else %>
+  <div class="card overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead><tr><th class="th">Repository</th><th class="th">Matched remote</th><th class="th">Entries</th><th class="th"></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <% @repositories.each do |repository| %>
+          <tr>
+            <td class="td font-medium text-slate-900"><%= repository.name %></td>
+            <td class="td font-mono text-xs"><%= repository.remote_url %></td>
+            <td class="td"><%= repository.compacts.size %></td>
+            <td class="td text-right"><%= button_to "Remove", admin_repository_path(repository), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Remove #{repository.name}? New work in it will no longer be accepted." } } %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

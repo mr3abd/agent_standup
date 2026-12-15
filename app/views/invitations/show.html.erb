@@ -1,0 +1,11 @@
+<% content_for :title, "Join · Agent Stand-Up" %>
+<div class="card p-6">
+  <h1 class="text-lg font-semibold">Join <%= setting.company_name.presence || "your team" %></h1>
+  <p class="mb-5 mt-1 text-sm text-slate-500">Signing in as <%= @user.email_address %><%= " in squad #{@user.squad.name}" if @user.squad %>. Choose a password to continue.</p>
+  <%= form_errors(@user) %>
+  <%= form_with model: @user, url: invitation_path(params[:token]), method: :patch do |form| %>
+    <div class="mb-4"><%= form.label :name, "Your name", class: "label" %><%= form.text_field :name, required: true, class: "input" %></div>
+    <div class="mb-5"><%= form.label :password, class: "label" %><%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %></div>
+    <%= form.submit "Continue", class: "btn btn-primary" %>
+  <% end %>
+</div>

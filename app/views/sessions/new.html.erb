@@ -1,0 +1,35 @@
+<% content_for :title, "Sign in · Agent Stand-Up" %>
+<% sso = setting.sso_ready? %>
+<% password_form = !sso || !setting.sso_only? || params[:password].present? %>
+<div class="card p-6">
+  <h1 class="mb-4 text-lg font-semibold">Sign in</h1>
+
+  <% if sso %>
+    <%= button_to setting.sso_button_label, sso_path, class: "btn btn-primary w-full", data: { turbo: false } %>
+    <% if setting.sso_domain_list.any? %>
+      <p class="hint text-center">Anyone with an <%= setting.sso_domain_list.map { |domain| "@#{domain}" }.to_sentence(last_word_connector: " or ", two_words_connector: " or ") %> address can sign in.</p>
+    <% end %>
+    <% if password_form %>
+      <p class="my-5 flex items-center gap-3 text-xs uppercase tracking-wide text-slate-400"><span class="h-px flex-1 bg-slate-200"></span><%= setting.sso_only? ? "Admin password" : "or with a password" %><span class="h-px flex-1 bg-slate-200"></span></p>
+    <% else %>
+      <p class="mt-4 text-center text-xs text-slate-500"><%= link_to "Admin sign-in with a password", new_session_path(password: 1), class: "underline" %></p>
+    <% end %>
+  <% end %>
+
+  <% if password_form %>
+    <%= form_with url: session_url do |form| %>
+      <div class="mb-4">
+        <%= form.label :email_address, "Email", class: "label" %>
+        <%= form.email_field :email_address, required: true, autofocus: !sso, autocomplete: "username", value: params[:email_address], class: "input" %>
+      </div>
+      <div class="mb-5">
+        <%= form.label :password, class: "label" %>
+        <%= form.password_field :password, required: true, autocomplete: "current-password", maxlength: 72, class: "input" %>
+      </div>
+      <div class="flex items-center justify-between">
+        <%= form.submit "Sign in", class: "btn #{"btn-primary" unless sso}" %>
+        <%= link_to "Forgot password?", new_password_path, class: "text-sm text-slate-500 underline" %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

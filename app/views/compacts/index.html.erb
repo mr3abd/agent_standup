@@ -1,0 +1,22 @@
+<%= page_title "Activity", "Every stand-up entry. Search by meaning, class name or topic." %>
+<%= form_with url: compacts_path, method: :get, class: "mb-4 flex flex-wrap items-end gap-2" do |form| %>
+  <div class="min-w-64 flex-1"><%= form.label :q, "Search", class: "label" %><%= form.search_field :q, value: @filters[:q], class: "input", placeholder: "bulk upload, Permission::Upsert, invoices…" %></div>
+  <div><%= form.label :squad_id, "Squad", class: "label" %><%= form.select :squad_id, @squads.map { |squad| [ squad.name, squad.id ] }, { include_blank: "Any squad", selected: @filters[:squad_id] }, class: "input" %></div>
+  <div><%= form.label :user_id, "Person", class: "label" %><%= form.select :user_id, @users.map { |user| [ user.name, user.id ] }, { include_blank: "Anyone", selected: @filters[:user_id] }, class: "input" %></div>
+  <div><%= form.label :repository_id, "Repository", class: "label" %><%= form.select :repository_id, @repositories.map { |repository| [ repository.name, repository.id ] }, { include_blank: "Any repository", selected: @filters[:repository_id] }, class: "input" %></div>
+  <%= form.submit "Search", class: "btn btn-primary" %>
+  <%= link_to "Clear", compacts_path, class: "btn" if @filters.values.any?(&:present?) %>
+<% end %>
+
+<% if @compacts.empty? %>
+  <div class="card p-8 text-center text-sm text-slate-600"><%= @filters.values.any?(&:present?) ? "Nothing matches." : "No entries yet. They appear when connected agents finish a session in a registered repository." %></div>
+<% else %>
+  <div class="space-y-3">
+    <% @compacts.each do |compact| %>
+      <div>
+        <p class="mb-1 text-sm font-medium text-slate-900"><%= compact.user.name %> <span class="font-normal text-slate-500"><%= compact.squad&.name %></span></p>
+        <%= render "compacts/compact", compact: compact %>
+      </div>
+    <% end %>
+  </div>
+<% end %>
