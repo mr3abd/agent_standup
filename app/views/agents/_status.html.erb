@@ -1,0 +1,12 @@
+<%# locals: (agent:) %>
+<turbo-frame id="agent_status_<%= agent.id %>" class="mt-4 block">
+  <div data-controller="refresh" data-refresh-url-value="<%= status_agent_path(agent) %>" data-refresh-done-value="<%= agent.synced? || agent.revoked? %>">
+    <% if agent.revoked? %>
+      <p class="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">This agent is revoked.</p>
+    <% elsif agent.synced? %>
+      <p class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><strong>Connected.</strong> Last sync <%= ago(agent.last_synced_at) %>.</p>
+    <% else %>
+      <p class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Waiting for the first sync… Finish a Claude Code session in a registered repository and this turns green.</p>
+    <% end %>
+  </div>
+</turbo-frame>

@@ -1,0 +1,18 @@
+# One PostgreSQL database holds everything: app data, pgvector embeddings,
+# and the Solid Queue / Cache / Cable tables.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("DB_POOL") { ENV.fetch("RAILS_MAX_THREADS", 3).to_i + 10 } %>
+
+development:
+  <<: *default
+  database: agent_standup_development
+
+test:
+  <<: *default
+  database: agent_standup_test
+
+production:
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>

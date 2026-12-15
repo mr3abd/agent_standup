@@ -1,0 +1,41 @@
+# Agent Stand-Up with its database. Start with:  docker compose up -d
+# Then open http://localhost:3000 and follow the setup wizard.
+services:
+  app:
+    build: .
+    # image: ghcr.io/OWNER/agent_standup:latest   # use this instead of "build" once an image is published
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:80"
+    environment:
+      DATABASE_URL: postgres://standup:${POSTGRES_PASSWORD:-standup}@db:5432/agent_standup
+      APP_HOST: ${APP_HOST:-localhost}
+      FORCE_SSL: ${FORCE_SSL:-false}
+      SMTP_ADDRESS: ${SMTP_ADDRESS:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - storage:/rails/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: standup
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-standup}
+      POSTGRES_DB: agent_standup
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U standup -d agent_standup"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  storage:
+  db:

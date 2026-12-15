@@ -1,0 +1,17 @@
+<%# locals: (agent:, token:) %>
+<% if token %>
+  <div data-controller="clipboard">
+    <p class="mb-2 text-sm text-slate-700">Run this once in a terminal on the machine where the agent works. It needs Node.js and the <code>claude</code> command.</p>
+    <code class="code" data-clipboard-target="source"><%= install_command(token) %></code>
+    <div class="mt-2 flex items-center justify-between gap-3">
+      <p class="text-xs text-slate-500">The token is shown only now. If you lose it, create a new one.</p>
+      <button type="button" class="btn btn-sm" data-clipboard-target="button" data-action="clipboard#copy">Copy command</button>
+    </div>
+  </div>
+  <ul class="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
+    <li>Adds two Claude Code hooks: one sends a short summary when a session ends, one shows the stand-up briefing when a session starts.</li>
+    <li>Registers the <code>agent-standup</code> MCP server so the agent can check for overlapping work before it starts.</li>
+    <li>Summaries are written on this machine. Transcripts and code never leave it, and only registered repositories are synced.</li>
+  </ul>
+<% end %>
+<%= render "agents/status", agent: agent %>

@@ -1,0 +1,20 @@
+#!/bin/bash -e
+
+# No SECRET_KEY_BASE given: create one on first boot and keep it in the storage volume,
+# so a new installation starts without any configuration and sessions survive restarts.
+if [ -z "${SECRET_KEY_BASE}" ]; then
+  KEY_FILE="/rails/storage/secret_key_base"
+  if [ ! -s "${KEY_FILE}" ]; then
+    mkdir -p "$(dirname "${KEY_FILE}")"
+    (umask 077 && ruby -rsecurerandom -e 'print SecureRandom.hex(64)' > "${KEY_FILE}")
+    echo "Generated a new secret key in ${KEY_FILE}. Keep the storage volume: saved API keys are encrypted with it."
+  fi
+  export SECRET_KEY_BASE="$(cat "${KEY_FILE}")"
+fi
+
+# If running the rails server then create or migrate existing database
+if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+  ./bin/rails db:prepare
+fi
+
+exec "${@}"

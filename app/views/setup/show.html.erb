@@ -1,0 +1,80 @@
+<% content_for :title, "Setup · Agent Stand-Up" %>
+<ol class="mb-6 flex items-center justify-center gap-2 text-xs">
+  <% @steps.each_with_index do |step, index| %>
+    <% current = @steps.index(@step) %>
+    <li class="rounded-full px-2.5 py-1 font-medium <%= index == current ? "bg-indigo-600 text-white" : index < current ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-500" %>">
+      <%= index + 1 %>. <%= { "account" => "Admin", "company" => "Company", "llm" => "AI", "team" => "Team", "agent" => "Agent" }[step] %>
+    </li>
+  <% end %>
+</ol>
+
+<div class="card p-6">
+  <% case @step %>
+  <% when "account" %>
+    <h1 class="text-lg font-semibold">Create the admin account</h1>
+    <p class="mb-5 mt-1 text-sm text-slate-500">This installation is new. The first account manages squads, people and settings.</p>
+    <%= form_errors(@user) %>
+    <%= form_with model: @user, url: setup_path, method: :patch do |form| %>
+      <div class="mb-4"><%= form.label :name, "Your name", class: "label" %><%= form.text_field :name, required: true, autofocus: true, class: "input" %></div>
+      <div class="mb-4"><%= form.label :email_address, "Email", class: "label" %><%= form.email_field :email_address, required: true, autocomplete: "username", class: "input" %></div>
+      <div class="mb-5"><%= form.label :password, class: "label" %><%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %><p class="hint">At least 8 characters.</p></div>
+      <%= form.submit "Create account", class: "btn btn-primary" %>
+    <% end %>
+
+  <% when "company" %>
+    <h1 class="text-lg font-semibold">Company and schedule</h1>
+    <p class="mb-5 mt-1 text-sm text-slate-500">When the nightly stand-up runs and how far back it compares work.</p>
+    <%= form_errors(setting) %>
+    <%= form_with model: setting, url: setup_path(step: "company"), method: :patch do |form| %>
+      <%= render "shared/company_fields", form: form %>
+      <div class="mt-6"><%= form.submit "Continue", class: "btn btn-primary" %></div>
+    <% end %>
+
+  <% when "llm" %>
+    <h1 class="text-lg font-semibold">AI providers</h1>
+    <p class="mb-5 mt-1 text-sm text-slate-500">Optional, and you can add this later in Settings. Without it, alerts come from matching rules only (same files, classes and topics).</p>
+    <%= form_errors(setting) %>
+    <%= render "shared/test_results", results: @test_results %>
+    <%= form_with model: setting, url: setup_path(step: "llm"), method: :patch do |form| %>
+      <%= render "shared/llm_fields", form: form, setting: setting %>
+      <div class="mt-6 flex items-center gap-2">
+        <%= form.submit "Continue", class: "btn btn-primary" %>
+        <%= form.submit "Save and test connection", name: "test", class: "btn" %>
+      </div>
+    <% end %>
+
+  <% when "team" %>
+    <h1 class="text-lg font-semibold">First squad and repository</h1>
+    <p class="mb-5 mt-1 text-sm text-slate-500">You can add more of both later. Only work in registered repositories is ever synced, so personal projects stay private.</p>
+    <% if @errors&.any? %><p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"><%= @errors.to_sentence %></p><% end %>
+    <%= form_with url: setup_path(step: "team"), method: :patch do |form| %>
+      <div class="mb-4">
+        <%= form.label :squad_name, "Your squad", class: "label" %>
+        <%= form.text_field :squad_name, value: params[:squad_name] || current_user.squad&.name, class: "input", placeholder: "Payments" %>
+      </div>
+      <div class="mb-5">
+        <%= form.label :repository_remote, "Repository", class: "label" %>
+        <%= form.text_field :repository_remote, value: params[:repository_remote] || Repository.first&.remote_url, class: "input", placeholder: "git@github.com:acme/app.git" %>
+        <p class="hint">Paste the output of <code>git remote get-url origin</code>. SSH and HTTPS forms are treated as the same repository.</p>
+      </div>
+      <%= form.submit "Continue", class: "btn btn-primary" %>
+    <% end %>
+
+  <% when "agent" %>
+    <h1 class="text-lg font-semibold">Connect your coding agent</h1>
+    <p class="mb-5 mt-1 text-sm text-slate-500">Each person connects their own agent. Do yours now, or skip and do it later from "My agents".</p>
+    <%= form_errors(@agent) %>
+    <% if @agent&.persisted? %>
+      <%= render "shared/install", agent: @agent, token: @token %>
+    <% else %>
+      <%= form_with url: setup_path(step: "agent"), method: :patch, class: "mb-2" do |form| %>
+        <%= form.label :agent_name, "Agent name", class: "label" %>
+        <div class="flex gap-2">
+          <%= form.text_field :agent_name, value: "#{current_user.name} · Claude Code", class: "input" %>
+          <%= form.submit "Create install command", class: "btn shrink-0" %>
+        </div>
+      <% end %>
+    <% end %>
+    <%= button_to "Finish setup", setup_path(step: "agent"), method: :patch, params: { finish: 1 }, class: "btn btn-primary mt-6" %>
+  <% end %>
+</div>

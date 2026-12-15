@@ -1,0 +1,33 @@
+<%= page_title "Stand-up for #{@standup.date.to_fs(:long)}", "#{@standup.stat(:compacts)} entries from #{@standup.stat(:people_synced)} people · #{@standup.stats["judged_by"] == "llm" ? "assessed by the LLM" : "matching rules only"}" do %>
+  <%= status_badge(@standup.status) %>
+  <%= link_to "All stand-ups", standups_path, class: "btn" %>
+<% end %>
+
+<% if @standup.failed? %>
+  <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">This run failed: <%= @standup.error %></p>
+<% end %>
+
+<h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Alerts</h2>
+<% if @alerts.any? %>
+  <div class="mb-6 space-y-3"><%= render partial: "alerts/alert", collection: @alerts %></div>
+<% else %>
+  <div class="card mb-6 p-5 text-sm text-slate-600">No overlapping work was found.</div>
+<% end %>
+
+<% @by_squad.each do |squad, compacts| %>
+  <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500"><%= squad %></h2>
+  <div class="mb-6 grid gap-4 md:grid-cols-2">
+    <% compacts.group_by(&:user).each do |user, mine| %>
+      <div class="card p-4">
+        <p class="mb-3 font-medium text-slate-900"><%= user.name %></p>
+        <div class="space-y-2"><%= render partial: "compacts/compact", collection: mine %></div>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+
+<% if @missing.any? %>
+  <div class="card border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+    <strong>No sync that day from:</strong> <%= @missing.map(&:name).to_sentence %>. Their work was not compared.
+  </div>
+<% end %>

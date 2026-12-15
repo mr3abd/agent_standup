@@ -1,0 +1,57 @@
+<%= page_title @alert.title do %>
+  <%= link_to "All alerts", alerts_path, class: "btn" %>
+<% end %>
+
+<div class="mb-4 flex flex-wrap items-center gap-2">
+  <%= severity_badge(@alert.severity) %> <%= kind_badge(@alert) %> <%= badge(@alert.scope_label, "bg-slate-100 text-slate-700") %> <%= status_badge(@alert.status) %>
+  <span class="text-xs text-slate-500">
+    First raised <%= @alert.created_at.to_date.to_fs(:long) %><%= ", last seen #{ago(@alert.last_seen_at)}" if @alert.last_seen_at %> ·
+    <%= @alert.judged_by == "llm" ? "assessed by the LLM" : "found by matching rules" %>
+  </span>
+</div>
+
+<div class="grid gap-4 lg:grid-cols-3">
+  <div class="space-y-4 lg:col-span-2">
+    <div class="card p-5">
+      <h2 class="text-sm font-semibold text-slate-900">What overlaps</h2>
+      <p class="mt-1 text-sm text-slate-700"><%= @alert.explanation %></p>
+      <% if @alert.recommendation.present? %>
+        <h2 class="mt-4 text-sm font-semibold text-slate-900">Recommended next step</h2>
+        <p class="mt-1 text-sm text-slate-700"><%= @alert.recommendation %></p>
+      <% end %>
+      <% if @shared.values.any?(&:any?) %>
+        <p class="mt-4 text-xs text-slate-500">Highlighted below: what both sides have in common.</p>
+      <% end %>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <% @sides.each do |user, compacts| %>
+        <div class="card p-4">
+          <p class="font-medium text-slate-900"><%= user.name %></p>
+          <p class="mb-3 text-xs text-slate-500"><%= compacts.first.squad&.name || "No squad" %></p>
+          <div class="space-y-2"><%= render partial: "compacts/compact", collection: compacts, locals: { shared: @shared } %></div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card h-fit p-5">
+    <h2 class="mb-3 text-sm font-semibold text-slate-900">Handle this alert</h2>
+    <%= form_with model: @alert do |form| %>
+      <div class="mb-3">
+        <%= form.label :status, class: "label" %>
+        <%= form.select :status, Alert::STATUSES.map { |status| [ status.humanize, status ] }, {}, class: "input" %>
+        <p class="hint">Resolved or dismissed alerts are not raised again for the same two branches.</p>
+      </div>
+      <div class="mb-3">
+        <%= form.label :owner_id, "Owner", class: "label" %>
+        <%= form.collection_select :owner_id, User.ordered, :id, :name, { include_blank: "Nobody yet" }, class: "input" %>
+      </div>
+      <div class="mb-4">
+        <%= form.label :note, class: "label" %>
+        <%= form.text_area :note, rows: 4, class: "input", placeholder: "What was agreed?" %>
+      </div>
+      <%= form.submit "Save", class: "btn btn-primary" %>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,10 @@
+<%= page_title "#{@compact.user.name} · #{@compact.work_date.to_fs(:long)}", [ @compact.squad&.name, @compact.agent&.name ].compact.join(" · ") do %>
+  <%= link_to "Activity", compacts_path, class: "btn" %>
+<% end %>
+<div class="max-w-3xl space-y-4">
+  <%= render "compacts/compact", compact: @compact %>
+  <% if @compact.alerts.any? %>
+    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Alerts that mention this entry</h2>
+    <div class="space-y-3"><%= render partial: "alerts/alert", collection: @compact.alerts %></div>
+  <% end %>
+</div>

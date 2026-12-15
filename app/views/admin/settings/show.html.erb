@@ -1,0 +1,79 @@
+<%= page_title "Settings" %>
+<%= form_errors(setting) %>
+<%= render "shared/test_results", results: @test_results %>
+
+<%= form_with model: setting, url: admin_settings_path, method: :patch, class: "max-w-3xl space-y-4" do |form| %>
+  <div class="card p-5">
+    <h2 class="mb-4 text-sm font-semibold text-slate-900">Company and schedule</h2>
+    <%= render "shared/company_fields", form: form %>
+  </div>
+
+  <div class="card p-5">
+    <h2 class="mb-4 text-sm font-semibold text-slate-900">AI providers</h2>
+    <%= render "shared/llm_fields", form: form, setting: setting %>
+  </div>
+
+  <div class="card p-5">
+    <h2 class="mb-4 text-sm font-semibold text-slate-900">Notifications</h2>
+    <%= form.label :webhook_url, "Webhook URL", class: "label" %>
+    <%= form.url_field :webhook_url, class: "input", placeholder: "https://hooks.slack.com/services/…" %>
+    <p class="hint">Called after each stand-up that has active alerts. A Slack incoming webhook gets a message; any other URL gets JSON with every alert's kind, severity, scope, squads and people.</p>
+  </div>
+
+  <div class="card p-5">
+    <h2 class="text-sm font-semibold text-slate-900">Single sign-on</h2>
+    <p class="mb-4 mt-1 text-sm text-slate-500">Let people sign in with your company's identity provider. Works with any OpenID Connect provider: Google Workspace, Microsoft Entra ID, Okta, Auth0, Keycloak.</p>
+    <label class="mb-4 flex items-center gap-2 text-sm font-medium text-slate-700"><%= form.check_box :sso_enabled, class: "size-4 rounded border-slate-300" %> Enable single sign-on</label>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <%= form.label :sso_label, "Button name", class: "label" %>
+        <%= form.text_field :sso_label, class: "input", placeholder: "Google" %>
+        <p class="hint">Shown as "Sign in with …" on the sign-in page.</p>
+      </div>
+      <div>
+        <%= form.label :sso_issuer, "Issuer URL", class: "label" %>
+        <%= form.text_field :sso_issuer, class: "input", placeholder: "https://accounts.google.com" %>
+        <p class="hint"><%= Setting::SSO_PRESETS.map { |name, url| "#{name}: #{url}" }.join(" · ") %></p>
+      </div>
+      <div>
+        <%= form.label :sso_client_id, "Client ID", class: "label" %>
+        <%= form.text_field :sso_client_id, class: "input", autocomplete: "off" %>
+      </div>
+      <div>
+        <%= form.label :sso_client_secret, "Client secret", class: "label" %>
+        <%= form.password_field :sso_client_secret, value: "", autocomplete: "off", class: "input", placeholder: setting.sso_client_secret.present? ? "Saved. Type to replace" : "" %>
+        <p class="hint">Stored encrypted.</p>
+      </div>
+      <div class="sm:col-span-2">
+        <p class="label">Redirect URI to register with the provider</p>
+        <code class="code"><%= sso_callback_url %></code>
+      </div>
+      <div class="sm:col-span-2">
+        <%= form.label :sso_domains, "Email domains with access", class: "label" %>
+        <%= form.text_field :sso_domains, class: "input", placeholder: "acme.com, acme.co.uk" %>
+        <p class="hint">Anyone who signs in with a verified email in these domains gets a member account automatically; an admin then assigns their squad. Leave empty to allow only people already added under People.</p>
+      </div>
+    </div>
+    <label class="mt-4 flex items-start gap-2 text-sm text-slate-700"><%= form.check_box :sso_only, class: "mt-0.5 size-4 rounded border-slate-300" %> <span><span class="font-medium">Require single sign-on.</span> Password sign-in is turned off for everyone except admins, who keep it so a broken SSO setup cannot lock the company out.</span></label>
+    <label class="mt-3 flex items-start gap-2 text-sm text-slate-700"><%= form.check_box :sso_trust_unverified_email, class: "mt-0.5 size-4 rounded border-slate-300" %> <span><span class="font-medium">Trust emails without a "verified" flag.</span> Needed for Microsoft Entra ID, which does not send one. Only turn this on for a provider that serves your company alone (a single-tenant app), otherwise someone could claim a colleague's address.</span></label>
+  </div>
+  
+  <div class="flex items-center gap-2">
+    <%= form.submit "Save settings", class: "btn btn-primary" %>
+    <%= form.submit "Save and test connection", name: "test", class: "btn" %>
+  </div>
+<% end %>
+
+<div class="card mt-6 max-w-3xl p-5">
+  <h2 class="text-sm font-semibold text-slate-900">Maintenance</h2>
+  <div class="mt-3 flex flex-wrap items-start gap-6">
+    <div class="max-w-xs">
+      <%= button_to "Run stand-up now", run_standup_admin_settings_path, class: "btn" %>
+      <p class="hint">Reviews <%= @reviewed_date.to_fs(:long) %>, the same day the next scheduled run would. Running it again updates that day.</p>
+    </div>
+    <div class="max-w-xs">
+      <%= button_to "Re-embed all entries", reembed_admin_settings_path, class: "btn", form: { data: { turbo_confirm: "Recalculate embeddings for the last 90 days? This calls your embedding provider once per entry." } } %>
+      <p class="hint">Needed after changing the embedding provider or model.</p>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,31 @@
+<%= page_title "Squads", "Work is compared inside a squad over #{setting.same_squad_days} days and across squads over #{setting.cross_squad_days} days." %>
+<div class="card mb-4 p-4">
+  <%= form_errors(@squad) %>
+  <%= form_with model: [ :admin, @squad ], class: "flex items-end gap-2" do |form| %>
+    <div class="flex-1"><%= form.label :name, "New squad", class: "label" %><%= form.text_field :name, required: true, class: "input", placeholder: "Payments" %></div>
+    <%= form.submit "Add squad", class: "btn btn-primary" %>
+  <% end %>
+</div>
+<% if @squads.empty? %>
+  <div class="card p-8 text-center text-sm text-slate-600">No squads yet. Add the first one above.</div>
+<% else %>
+  <div class="card overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200">
+      <thead><tr><th class="th">Squad</th><th class="th">Members</th><th class="th"></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <% @squads.each do |squad| %>
+          <tr>
+            <td class="td font-medium text-slate-900"><%= squad.name %></td>
+            <td class="td"><%= squad.users.any? ? squad.users.map(&:name).sort.to_sentence : "No members" %></td>
+            <td class="td">
+              <div class="flex justify-end gap-2">
+                <%= link_to "Manage", edit_admin_squad_path(squad), class: "btn btn-sm" %>
+                <%= button_to "Delete", admin_squad_path(squad), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Delete squad #{squad.name}? Its members will have no squad." } } %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

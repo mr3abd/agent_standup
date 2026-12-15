@@ -1,0 +1,13 @@
+<%= page_title "Connect an agent", "Give it a name you will recognise, such as the machine it runs on." %>
+<div class="card max-w-xl p-6">
+  <%= form_errors(@agent) %>
+  <%= form_with model: @agent do |form| %>
+    <div class="mb-4"><%= form.label :name, class: "label" %><%= form.text_field :name, required: true, autofocus: true, class: "input" %></div>
+    <div class="mb-5">
+      <%= form.label :kind, "Agent type", class: "label" %>
+      <%= form.select :kind, Agent::KINDS.map { |key, label| [ label, key ] }, {}, class: "input" %>
+      <p class="hint">Claude Code is supported today. Other agents can be added through adapters; see ADAPTERS.md in the repository.</p>
+    </div>
+    <%= form.submit "Create install command", class: "btn btn-primary" %>
+  <% end %>
+</div>

@@ -1,0 +1,22 @@
+<%= page_title "Alerts", "Work that overlaps, found by the nightly stand-up before the pull requests meet." %>
+<%= render "filters" %>
+
+<% if @alerts.any? %>
+  <div class="space-y-3"><%= render partial: "alert", collection: @alerts %></div>
+<% elsif @filters.values.any?(&:present?) %>
+  <div class="card p-8 text-center text-sm text-slate-600">No alerts match these filters.</div>
+<% elsif @last_standup.nil? %>
+  <div class="card p-8 text-center">
+    <p class="font-medium text-slate-900">No stand-up has run yet</p>
+    <p class="mx-auto mt-1 max-w-md text-sm text-slate-600">The first one runs at <%= setting.standup_time %> (<%= setting.timezone %>) once agents have synced some work.</p>
+    <div class="mt-4 flex justify-center gap-2">
+      <%= link_to "Connect an agent", new_agent_path, class: "btn btn-primary" %>
+      <%= link_to "Settings", admin_settings_path, class: "btn" if current_user.admin? %>
+    </div>
+  </div>
+<% else %>
+  <div class="card p-8 text-center">
+    <p class="font-medium text-slate-900">No active alerts</p>
+    <p class="mt-1 text-sm text-slate-600">Last stand-up: <%= link_to @last_standup.date.to_fs(:long), standup_path(@last_standup.date), class: "underline" %>.</p>
+  </div>
+<% end %>
