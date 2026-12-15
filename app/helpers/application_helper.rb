@@ -77,8 +77,8 @@ module ApplicationHelper
     tag.div(html.html_safe, class: "prose-digest text-sm text-slate-700")
   end
 
-  # The GitHub repository people install the Claude Code plugin from, e.g. "acme/agent_standup".
-  def plugin_marketplace = ENV["PLUGIN_MARKETPLACE"].presence || "<owner>/<repo>"
+  # The GitHub repository people install the Claude Code plugin from. Set PLUGIN_MARKETPLACE to use a fork.
+  def plugin_marketplace = ENV["PLUGIN_MARKETPLACE"].presence || "mr3abd/agent_standup"
 
   def install_command(token)
     url = root_url.chomp("/")
