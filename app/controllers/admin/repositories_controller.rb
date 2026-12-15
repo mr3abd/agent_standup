@@ -14,6 +14,27 @@ class Admin::RepositoriesController < Admin::BaseController
     end
   end
 
+  def update
+    repository = Repository.find(params[:id])
+    if repository.update(params.require(:repository).permit(:source))
+      redirect_to admin_repositories_path, notice: "#{repository.name} now takes entries from: #{Repository::SOURCES[repository.source].downcase}.", status: :see_other
+    else
+      redirect_to admin_repositories_path, alert: repository.errors.full_messages.to_sentence, status: :see_other
+    end
+  end
+
+  # Shows the new token once, with the steps to set up repo mode.
+  def token
+    @repository = Repository.find(params[:id])
+    @token = @repository.issue_token!
+  end
+
+  def revoke_token
+    repository = Repository.find(params[:id])
+    repository.revoke_token!
+    redirect_to admin_repositories_path, notice: "The token for #{repository.name} no longer works.", status: :see_other
+  end
+
   def destroy
     repository = Repository.find(params[:id])
     repository.destroy

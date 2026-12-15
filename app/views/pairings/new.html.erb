@@ -1,0 +1,10 @@
+<%= page_title "Connect a coding agent", "Enter the code your terminal is showing." %>
+<div class="card max-w-xl p-6">
+  <%= form_with url: new_pairing_path, method: :get do |form| %>
+    <div class="mb-4">
+      <%= form.label :code, "Code", class: "label" %>
+      <%= form.text_field :code, required: true, autofocus: true, autocomplete: "off", placeholder: "ABCD-2345", class: "input font-mono uppercase" %>
+    </div>
+    <%= form.submit "Continue", class: "btn btn-primary", name: nil %>
+  <% end %>
+</div>

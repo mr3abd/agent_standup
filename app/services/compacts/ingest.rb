@@ -20,6 +20,14 @@ module Compacts
       end
 
       repository = find_repository
+      if @agent.repository_id && repository&.id != @agent.repository_id
+        raise Rejected.new(:wrong_repository, "This token only syncs #{@agent.repository.name}")
+      end
+
+      if repository && !repository.agents? && @params[:kind] != "planned"
+        raise Rejected.new(:agents_disabled, "#{repository.name} takes its entries from pull requests, not from agents")
+      end
+
       compact = Compact.find_or_initialize_by(session_id: session_id, work_date: work_date)
       if compact.persisted? && compact.user_id != @agent.user_id
         raise Rejected.new(:session_taken, "This session belongs to another person")

@@ -1,0 +1,21 @@
+<%= page_title "Connect a coding agent", "A coding agent is asking to report your work to the stand-up." %>
+<div class="card max-w-xl p-6">
+  <p class="text-sm text-slate-600">Check that this code matches the one shown in your terminal:</p>
+  <p class="my-4 text-center font-mono text-3xl font-semibold tracking-widest text-slate-900"><%= @pairing.code %></p>
+  <% if @pairing.approved? %>
+    <p class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">Approved. Go back to your terminal.</p>
+  <% else %>
+    <%= form_with url: pairing_path(@pairing.code), method: :patch do |form| %>
+      <div class="mb-4">
+        <%= form.label :name, "Name for this agent", class: "label" %>
+        <%= form.text_field :name, value: @name, required: true, class: "input" %>
+        <p class="hint">It will sync as <%= current_user.name %><%= " (#{current_user.squad.name})" if current_user.squad %>.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <%= form.submit "Approve", class: "btn btn-primary" %>
+        <%= link_to "Cancel", agents_path, class: "btn" %>
+      </div>
+    <% end %>
+    <p class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">Only approve if you started this yourself just now. Approving lets that agent report work under your name.</p>
+  <% end %>
+</div>

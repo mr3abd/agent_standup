@@ -23,6 +23,18 @@ class User < ApplicationRecord
   scope :ordered, -> { order(Arel.sql("lower(name)")) }
 
   def admin? = role == "admin"
+
+  # Emails and usernames this person commits with, besides their sign-in email.
+  normalizes :git_identities, with: ->(value) { value.to_s.downcase.split(/[\s,;]+/).compact_blank.uniq.join(", ").presence }
+
+  def git_identity_list = git_identities.to_s.split(", ")
+
+  # Finds the author of a pull request by commit email or by username on the git host.
+  def self.find_by_git(email: nil, login: nil)
+    keys = [ email, login ].map { |value| value.to_s.strip.downcase }.compact_blank
+    return if keys.empty?
+    find_by(email_address: keys) || where.not(git_identities: nil).find { |user| (user.git_identity_list & keys).any? }
+  end
   def lead? = role == "lead"
   def invited? = invitation_accepted_at.nil?
 

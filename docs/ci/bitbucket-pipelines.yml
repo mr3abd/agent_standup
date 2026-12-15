@@ -1,0 +1,20 @@
+# Agent Stand-Up for Bitbucket Pipelines. Add this step under pull-requests in bitbucket-pipelines.yml
+#
+# Repository settings > Repository variables:
+#   AGENT_STANDUP_URL         the address of your Agent Stand-Up server
+#   AGENT_STANDUP_REPO_TOKEN  the repository token from Admin > Repositories (secured)
+#
+# Bitbucket does not tell the pipeline the pull request's title, so the entry is named after
+# the first commit on the branch.
+pipelines:
+  pull-requests:
+    '**':
+      - step:
+          name: Agent Stand-Up
+          image: node:22
+          clone:
+            depth: full # the diff against the target branch needs the history
+          script:
+            - git fetch origin "+refs/heads/$BITBUCKET_PR_DESTINATION_BRANCH:refs/remotes/origin/$BITBUCKET_PR_DESTINATION_BRANCH"
+            - curl -fsSL "$AGENT_STANDUP_URL/client/agent-standup.js" -o /tmp/agent-standup.js
+            - node /tmp/agent-standup.js pr

@@ -1,13 +1,28 @@
-<%= page_title "Connect an agent", "Give it a name you will recognise, such as the machine it runs on." %>
-<div class="card max-w-xl p-6">
-  <%= form_errors(@agent) %>
-  <%= form_with model: @agent do |form| %>
-    <div class="mb-4"><%= form.label :name, class: "label" %><%= form.text_field :name, required: true, autofocus: true, class: "input" %></div>
-    <div class="mb-5">
-      <%= form.label :kind, "Agent type", class: "label" %>
-      <%= form.select :kind, Agent::KINDS.map { |key, label| [ label, key ] }, {}, class: "input" %>
-      <p class="hint">Claude Code is supported today. Other agents can be added through adapters; see ADAPTERS.md in the repository.</p>
-    </div>
-    <%= form.submit "Create install command", class: "btn btn-primary" %>
-  <% end %>
+<%= page_title "Connect an agent", "Two ways to connect Claude Code. Both end with the same result." %>
+<div class="max-w-2xl space-y-4">
+  <div class="card p-6">
+    <h2 class="text-sm font-semibold text-slate-900">Easiest: the Claude Code plugin</h2>
+    <p class="hint">Type these two lines in Claude Code. The second one gives you a link to approve here, so there is no token to copy.</p>
+    <code class="code mt-3">/plugin install agent-standup --marketplace <%= plugin_marketplace %></code>
+    <code class="code mt-2">/standup-connect <%= root_url.chomp("/") %></code>
+    <p class="mt-3 text-sm text-slate-600">
+      Afterwards you can ask Claude in plain words, or use
+      <code>/standup-status</code>, <code>/standup-preview</code>, <code>/standup-private</code>, <code>/standup-pause</code>.
+      Already have a code from your terminal? <%= link_to "Enter it here", new_pairing_path, class: "underline" %>.
+    </p>
+  </div>
+  <div class="card p-6">
+    <h2 class="text-sm font-semibold text-slate-900">Without the plugin: one terminal command</h2>
+    <p class="hint">Give the agent a name you will recognise, such as the machine it runs on.</p>
+    <%= form_errors(@agent) %>
+    <%= form_with model: @agent, class: "mt-3" do |form| %>
+      <div class="mb-4"><%= form.label :name, class: "label" %><%= form.text_field :name, required: true, class: "input" %></div>
+      <div class="mb-5">
+        <%= form.label :kind, "Agent type", class: "label" %>
+        <%= form.select :kind, Agent::KINDS.map { |key, label| [ label, key ] }, {}, class: "input" %>
+        <p class="hint">Claude Code is supported today. Other agents can be added through adapters; see ADAPTERS.md in the repository.</p>
+      </div>
+      <%= form.submit "Create install command", class: "btn" %>
+    <% end %>
+  </div>
 </div>
