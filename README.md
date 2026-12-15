@@ -55,7 +55,7 @@ one CI job per repository or two lines per developer. Screenshots below use a de
 You need Docker.
 
 ```bash
-git clone <this repository> agent_standup && cd agent_standup
+git clone https://github.com/mr3abd/agent_standup.git && cd agent_standup
 docker compose up -d
 ```
 
@@ -234,7 +234,7 @@ services.
 **The easy way: the Claude Code plugin.** Each developer types two lines in Claude Code:
 
 ```
-/plugin install agent-standup --marketplace <owner>/<repo>
+/plugin install agent-standup --marketplace mr3abd/agent_standup
 /standup-connect https://your-host
 ```
 
@@ -245,9 +245,9 @@ Agent Stand-Up, checks the code and clicks **Approve**. No token is copied or sh
 
 ![Approving a coding agent in the browser](docs/screenshots/approve-agent.png)
 
- (Replace
-`<owner>/<repo>` with the GitHub repository that holds this project; set `PLUGIN_MARKETPLACE` so
-the "Connect an agent" page shows the right line.)
+ (If you run a
+fork with your own changes to the plugin, install from your fork instead and set
+`PLUGIN_MARKETPLACE` so the "Connect an agent" page shows your repository.)
 
 After that, everything is a slash command, or plain words to Claude ("don't sync this session"):
 
