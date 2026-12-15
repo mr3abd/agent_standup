@@ -28,8 +28,51 @@ class Compact < ApplicationRecord
   scope :since, ->(date) { where(work_date: date..) }
   scope :on, ->(date) { where(work_date: date) }
 
+  # Where an entry came from. Pull requests and announced plans carry it in their session id.
+  SOURCES = { "pull_request" => "Pull requests", "agent" => "Coding agents", "plan" => "Announced plans" }.freeze
+
+  scope :from_source, ->(source) {
+    case source.to_s
+    when "pull_request" then where("session_id LIKE 'pr:%'")
+    when "plan" then where("session_id LIKE 'plan:%'")
+    when "agent" then where("session_id NOT LIKE 'pr:%' AND session_id NOT LIKE 'plan:%'")
+    else all
+    end
+  }
+
+  def source
+    return "pull_request" if session_id.to_s.start_with?("pr:")
+    session_id.to_s.start_with?("plan:") ? "plan" : "agent"
+  end
+
+  def pull_request? = source == "pull_request"
+  def pull_request_number = pull_request? ? session_id.split(":").last : nil
+
   # The stream of work an entry belongs to: the same person on the same branch of the same repository.
-  def stream_key = [ user_id, repository_id, branch.presence || session_id ].join(":")
+  # An agent entry linked to a pull request takes the pull request's branch (see Compacts::LinkPullRequest).
+  def stream_key = [ user_id, repository_id, stream_branch.presence || branch.presence || session_id ].join(":")
+
+  # The same pull request, however its address was written down.
+  def self.normalize_pr_url(url)
+    url.to_s.strip.downcase.sub(%r{\Ahttps?://}, "").sub(/[?#].*\z/, "").sub(%r{/+\z}, "").presence
+  end
+
+  # For display: entries of one line of work that has a pull request become one item, with the
+  # pull request on top. Everything else stays one item per entry, in the order given.
+  Group = Struct.new(:headline, :others)
+
+  def self.grouped(compacts)
+    by_stream = compacts.group_by(&:stream_key)
+    seen = Set.new
+    compacts.filter_map do |compact|
+      next unless seen.add?(compact.id)
+      headline = by_stream[compact.stream_key].find(&:pull_request?)
+      next Group.new(compact, []) unless headline
+      others = by_stream[compact.stream_key] - [ headline ]
+      seen.merge(others.map(&:id)) << headline.id
+      Group.new(headline, others)
+    end
+  end
 
   def summary_text = [ product_summary, tech_summary ].compact_blank.join("\n")
 

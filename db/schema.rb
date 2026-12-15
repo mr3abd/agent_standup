@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -87,6 +87,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
     t.string "embedding_model"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "stream_branch"
     t.index "(((product_summary || ' '::text) || tech_summary)) gin_trgm_ops", name: "index_compacts_on_summaries_trgm", using: :gin
     t.index ["agent_id"], name: "index_compacts_on_agent_id"
     t.index ["repository_id"], name: "index_compacts_on_repository_id"

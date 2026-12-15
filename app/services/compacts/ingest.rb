@@ -46,6 +46,7 @@ module Compacts
       Compact.transaction do
         compact.save!
         compact.replace_signals(files: @params[:files], artifacts: @params[:artifacts], topics: @params[:topics])
+        LinkPullRequest.new(compact).call
       end
       # Signals feed the embedding too, so refresh it even when only they changed.
       EmbedCompactJob.perform_later(compact.id) unless compact.saved_change_to_product_summary? || compact.saved_change_to_tech_summary?

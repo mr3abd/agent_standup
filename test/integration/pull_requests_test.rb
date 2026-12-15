@@ -44,6 +44,80 @@ class PullRequestsTest < ActionDispatch::IntegrationTest
     assert_equal [ "done", true ], [ compact.reload.status, compact.product_summary.include?("assistants") ]
   end
 
+  test "the entry shows its pull request number as a link, and Activity can be filtered by source" do
+    create_compact(@ahmed, product: "Agent work by Ahmed")
+    send_pr
+    post session_path, params: { email_address: @omar.email_address, password: "password123" }
+
+    get compacts_path
+    assert_select "a[href=?][target=_blank]", "https://github.com/acme/school/pull/42", text: "PR #42 ↗"
+    assert_select "span.badge", text: "Agent"
+
+    get compacts_path(source: "pull_request")
+    assert_select "a", text: "PR #42 ↗"
+    assert_no_match "Agent work by Ahmed", response.body
+    get compacts_path(source: "agent")
+    assert_match "Agent work by Ahmed", response.body
+    assert_select "a", text: "PR #42 ↗", count: 0
+
+    get compact_path(Compact.find_by!(session_id: "pr:#{@school.id}:42"))
+    assert_select "h1", text: /Omar · PR #42/
+
+    Compact.find_by!(session_id: "pr:#{@school.id}:42").update!(pr_url: "javascript:alert(1)")
+    get compacts_path
+    assert_select "a[href^=javascript]", count: 0
+    assert_select "span.badge", text: "PR #42"
+  end
+
+  test "an agent entry that names the pull request joins its line of work, whatever its branch" do
+    agent = @omar.agents.create!(name: "Omar · Claude Code")
+    headers = { "Authorization" => "Bearer #{agent.plain_token}" }
+    entry = { session_id: "s-1", work_date: Setting.current.today.iso8601, repository_remote: "github.com/acme/school", branch: "omar/wip",
+              product_summary: "Importing teachers from Excel.", pr_url: "https://github.com/acme/school/pull/42/" }
+    create_compact(@ahmed, date: Setting.current.today, repository: @school, files: [ "app/services/teachers/bulk_import.rb", "app/models/teacher.rb" ], topics: %w[bulk-upload teachers])
+
+    # The agent syncs first, under its own branch name, and is raised against Ahmed.
+    post "/api/v1/compacts", params: entry.merge(files: [ "app/services/teachers/bulk_import.rb", "app/models/teacher.rb" ], topics: %w[bulk-upload teachers]), headers: headers, as: :json
+    Standups::Runner.new(date: Setting.current.today, notify: false).call
+    assert_equal 1, Alert.count
+    agent_entry = Compact.find_by!(session_id: "s-1")
+
+    # The pull request arrives under another branch name: one line of work, still one alert.
+    send_pr(files: [ "app/services/teachers/bulk_import.rb", "app/models/teacher.rb" ])
+    pull_request = Compact.find_by!(session_id: "pr:#{@school.id}:42")
+    assert_equal pull_request.stream_key, agent_entry.reload.stream_key
+    assert_equal "omar/wip", agent_entry.branch, "the entry keeps the branch it was written on"
+    assert_equal 1, Alert.count
+    assert_equal [ agent_entry.id, pull_request.id ].sort, (Alert.sole.compacts.where(user: @omar).pluck(:id)).sort
+
+    # An entry synced after the pull request exists joins it too; one about another pull request does not.
+    post "/api/v1/compacts", params: entry.merge(session_id: "s-2", branch: "omar/fixes"), headers: headers, as: :json
+    post "/api/v1/compacts", params: entry.merge(session_id: "s-3", branch: "omar/other", pr_url: "https://github.com/acme/school/pull/43"), headers: headers, as: :json
+    assert_equal pull_request.stream_key, Compact.find_by!(session_id: "s-2").stream_key
+    assert_not_equal pull_request.stream_key, Compact.find_by!(session_id: "s-3").stream_key
+
+    # Shown as one item: the pull request, with the sessions folded behind it.
+    post session_path, params: { email_address: @omar.email_address, password: "password123" }
+    get compacts_path(user_id: @omar.id)
+    assert_select "details summary", text: /2 agent sessions behind this pull request/
+    assert_select "details", count: 1
+    get compacts_path(user_id: @omar.id, source: "agent")
+    assert_select "details", count: 0
+
+    standup = Standups::Runner.new(date: Setting.current.today, notify: false).call
+    assert_match "Includes 2 agent sessions on the same work", standup.digest
+    assert_match "Pull request: https://github.com/acme/school/pull/42", standup.digest
+    assert_empty standup.stats["missing_user_ids"], "work that arrived counts as a sync"
+  end
+
+  test "someone whose work arrives only through pull requests is not reported as missing" do
+    send_pr
+    standup = Standups::Runner.new(date: Setting.current.today, notify: false).call
+
+    assert_equal 1, standup.stat(:people_synced)
+    assert_empty standup.stats["missing_user_ids"]
+  end
+
   test "the server's LLM writes the entry from the diff when one is configured" do
     llm = FakeLlm.new(answer: { "product_summary" => "Teachers can be imported in bulk.", "tech_summary" => "Adds Teachers::BulkImport.",
                                 "artifacts" => [ "Teachers::BulkImport" ], "topics" => [ "bulk-upload" ] })

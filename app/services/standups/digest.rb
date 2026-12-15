@@ -26,10 +26,13 @@ module Standups
         lines << "## #{squad}"
         compacts.group_by(&:user).each do |user, mine|
           lines << "**#{user.name}**"
-          mine.each do |compact|
+          Compact.grouped(mine).each do |group|
+            compact = group.headline
             where = [ compact.repository&.name, compact.branch ].compact_blank.join(" @ ")
             lines << "- #{compact.product_summary.presence || compact.tech_summary}#{" (#{where})" if where.present?}"
             lines << "  - Tech: #{compact.tech_summary}" if compact.product_summary.present? && compact.tech_summary.present?
+            lines << "  - Pull request: #{compact.pr_url}" if compact.pull_request? && compact.pr_url.present?
+            lines << "  - Includes #{group.others.size} agent #{"session".pluralize(group.others.size)} on the same work" if group.others.any?
           end
         end
         lines << ""

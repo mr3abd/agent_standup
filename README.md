@@ -198,6 +198,13 @@ in the job log (and in the GitHub job summary) with a link to the alert.
 
 How it behaves:
 
+In **Activity**, an entry from a pull request carries its number as a link to the pull request
+itself, and the **Source** filter separates pull requests from coding agents.
+
+![Activity: a pull request entry with its agent session folded behind it, and agent entries](docs/screenshots/activity-sources.png)
+
+![A pull request entry](docs/screenshots/pull-request-entry.png)
+
 - One entry per pull request, updated on every push. Merging marks it done; closing without
   merging removes the entry and its open alerts.
 - The author is matched by commit email or username on the git host. Add other emails and
@@ -210,8 +217,14 @@ How it behaves:
   and messages only.
 - Without an LLM configured, the entry is built from the title, description and file names.
 
-With "Both", a person's agent entries and their pull request on the same branch are treated as
-one stream of work, so they are never raised against each other.
+With "Both", a person's agent entries and their pull request are one line of work: they are
+never raised against each other, an overlap with someone else is raised once, and Activity and
+the digest show the pull request with the agent sessions folded behind it. Entries are tied
+together by branch name, or by the pull request's address when the agent noted it (it does when
+it opens or mentions the pull request), so a differently named local branch still joins.
+
+Agent entries are compared with pull request entries like any other pair, so one person working
+locally and another who already opened a pull request are caught.
 
 The CI jobs were tested with simulated GitHub and Bitbucket environments, not yet on the real
 services.
@@ -377,8 +390,9 @@ connected agent but did not sync (their work was not compared).
 
 ### Activity
 
-Every entry, searchable by meaning, class name or topic, and filterable by squad, person and
-repository.
+Every entry, searchable by meaning, class name or topic, and filterable by squad, person,
+repository and source (pull requests or coding agents). Pull request entries link to the pull
+request.
 
 ![Activity search](docs/screenshots/activity.png)
 

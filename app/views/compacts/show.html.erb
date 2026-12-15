@@ -1,4 +1,5 @@
-<%= page_title "#{@compact.user.name} · #{@compact.work_date.to_fs(:long)}", [ @compact.squad&.name, @compact.agent&.name ].compact.join(" · ") do %>
+<%= page_title "#{@compact.user.name} · #{@compact.pull_request? ? "PR ##{@compact.pull_request_number}" : @compact.work_date.to_fs(:long)}",
+      [ @compact.squad&.name, @compact.pull_request? ? "from a pull request, #{@compact.work_date.to_fs(:long)}" : @compact.agent&.name ].compact.join(" · ") do %>
   <%= link_to "Activity", compacts_path, class: "btn" %>
 <% end %>
 <div class="max-w-3xl space-y-4">
@@ -6,9 +7,14 @@
   <% if @removable %>
     <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
       <p class="max-w-xl text-sm text-slate-600">
-        Should this session not be here? Removing it deletes
-        <%= @session_entries > 1 ? "all #{@session_entries} entries from this session" : "this entry" %>
-        and any alert raised from it, and marks the session private so it is not synced again.
+        <% if @compact.pull_request? %>
+          Should this pull request not be here? Removing it deletes this entry and any alert raised from it,
+          and CI is refused if it sends the pull request again.
+        <% else %>
+          Should this session not be here? Removing it deletes
+          <%= @session_entries > 1 ? "all #{@session_entries} entries from this session" : "this entry" %>
+          and any alert raised from it, and marks the session private so it is not synced again.
+        <% end %>
       </p>
       <%= button_to "Remove and make private", compact_path(@compact), method: :delete, class: "btn btn-danger",
             form: { data: { turbo_confirm: "Remove this session from the stand-up? This cannot be undone from here." } } %>

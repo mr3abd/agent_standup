@@ -20,7 +20,7 @@
     <% compacts.group_by(&:user).each do |user, mine| %>
       <div class="card p-4">
         <p class="mb-3 font-medium text-slate-900"><%= user.name %></p>
-        <div class="space-y-2"><%= render partial: "compacts/compact", collection: mine %></div>
+        <div class="space-y-2"><% Compact.grouped(mine).each do |group| %><div><%= render "compacts/group", group: group %></div><% end %></div>
       </div>
     <% end %>
   </div>

@@ -16,6 +16,19 @@ module ApplicationHelper
   def kind_badge(alert) = badge(alert.kind_label, KIND_CLASSES.fetch(alert.kind, "bg-slate-100 text-slate-700"))
   def status_badge(status) = badge(status.to_s.humanize, STATUS_CLASSES.fetch(status.to_s, "bg-slate-100 text-slate-700"))
 
+  # Says where an entry came from. A pull request entry links to the pull request itself.
+  def source_badge(compact)
+    case compact.source
+    when "pull_request"
+      label = "PR ##{compact.pull_request_number}"
+      classes = "badge bg-violet-100 text-violet-800"
+      return tag.span(label, class: classes) unless compact.pr_url.to_s.start_with?("http")
+      link_to "#{label} ↗", compact.pr_url, class: "#{classes} hover:bg-violet-200", target: "_blank", rel: "noopener", title: "Open the pull request"
+    when "plan" then badge("Announced plan", "bg-slate-100 text-slate-600")
+    else tag.span("Agent", class: "badge bg-slate-100 text-slate-600", title: compact.agent&.name)
+    end
+  end
+
   def nav_link(label, path, active:, count: nil)
     link_to path, class: "nav-link #{"nav-link-active" if active}" do
       safe_join([ tag.span(label), (tag.span(count, class: "badge bg-indigo-100 text-indigo-700") if count.to_i.positive?) ].compact)
