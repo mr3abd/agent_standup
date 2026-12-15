@@ -1,0 +1,28 @@
+# Agent Stand-Up for GitHub Actions. Save as .github/workflows/agent-standup.yml
+#
+# Repository settings > Secrets and variables > Actions:
+#   variable AGENT_STANDUP_URL         the address of your Agent Stand-Up server
+#   secret   AGENT_STANDUP_REPO_TOKEN  the repository token from Admin > Repositories
+#
+# Pull requests from forks do not receive secrets, so they are skipped.
+name: Agent Stand-Up
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited, closed]
+
+jobs:
+  standup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the diff against the target branch needs the history
+      - name: Send the pull request to Agent Stand-Up
+        env:
+          AGENT_STANDUP_URL: ${{ vars.AGENT_STANDUP_URL }}
+          AGENT_STANDUP_REPO_TOKEN: ${{ secrets.AGENT_STANDUP_REPO_TOKEN }}
+        run: |
+          curl -fsSL "$AGENT_STANDUP_URL/client/agent-standup.js" -o "$RUNNER_TEMP/agent-standup.js"
+          node "$RUNNER_TEMP/agent-standup.js" pr

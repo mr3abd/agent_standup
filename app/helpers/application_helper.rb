@@ -64,6 +64,9 @@ module ApplicationHelper
     tag.div(html.html_safe, class: "prose-digest text-sm text-slate-700")
   end
 
+  # The GitHub repository people install the Claude Code plugin from, e.g. "acme/agent_standup".
+  def plugin_marketplace = ENV["PLUGIN_MARKETPLACE"].presence || "<owner>/<repo>"
+
   def install_command(token)
     url = root_url.chomp("/")
     "mkdir -p ~/.agent-standup && curl -fsSL #{url}/client/agent-standup.js -o ~/.agent-standup/agent-standup.js && " \

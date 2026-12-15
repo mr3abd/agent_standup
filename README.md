@@ -12,11 +12,14 @@ All of it surfaces at merge time, when it is most expensive.
 
 Agent Stand-Up fixes that in three steps:
 
-1. **Compact.** When a coding-agent session ends, a small client on the developer's machine asks
-   the developer's own agent to write a short entry: what was worked on (product level), what was
-   built (tech level: classes, endpoints, tables), which files were touched.
+1. **Collect.** Every piece of work becomes a short entry: what was worked on (product level),
+   what was built (tech level: classes, endpoints, tables), which files were touched. Entries
+   come from **pull requests**, sent by a CI job and summarised on the server, or from
+   **coding agents**, where the developer's own agent writes the summary on their machine when
+   a session ends. Use either, or both.
 2. **Stand-up.** Every night the server compares the entries inside each squad and across squads
-   and raises **alerts**: duplicate work, conflicting changes, dependencies, reusable work.
+   and raises **alerts**: duplicate work, conflicting changes, dependencies, reusable work. A pull
+   request is also checked the moment it is opened.
 3. **Ask first.** Agents get an MCP tool, `check_overlap`, to ask "is anyone already building
    this?" before they write code, and a briefing at the start of each session.
 
@@ -29,7 +32,9 @@ Open source under the MIT license. Self-hosted: one installation per company.
   2. [Run the setup wizard](#2-run-the-setup-wizard)
   3. [Add your squads and repositories](#3-add-your-squads-and-repositories)
   4. [Let people in: invites or single sign-on](#4-let-people-in-invites-or-single-sign-on)
-  5. [Each developer connects their agent](#5-each-developer-connects-their-agent)
+  5. [Choose where entries come from](#5-choose-where-entries-come-from):
+     [pull requests from CI](#option-a-pull-requests-from-ci) or
+     [coding agents](#option-b-coding-agents) (plugin, slash commands, private sessions, cloud)
 - [Using it day to day](#using-it-day-to-day)
 - [Settings reference](#settings-reference)
 - [What leaves the developer's machine](#what-leaves-the-developers-machine)
@@ -42,8 +47,8 @@ Open source under the MIT license. Self-hosted: one installation per company.
 
 ## Set it up for your organisation
 
-The whole setup is: one command on a server, a five-step wizard in the browser, and one command
-per developer. Screenshots below use a demo company, "Acme School".
+The whole setup is: one command on a server, a five-step wizard in the browser, and then either
+one CI job per repository or two lines per developer. Screenshots below use a demo company, "Acme School".
 
 ### 1. Start the server
 
@@ -109,7 +114,6 @@ Click **Manage** to rename a squad and add or remove members.
 **Admin → Repositories.** Register every repository whose work should take part. SSH and HTTPS
 forms of a remote are treated as the same repository.
 
-![Repositories](docs/screenshots/admin-repositories.png)
 
 ### 4. Let people in: invites or single sign-on
 
@@ -151,12 +155,102 @@ Notes on SSO:
 - "Save and test connection" checks that the issuer is reachable. Try a real sign-in in a
   private window before turning on "Require single sign-on".
 
-### 5. Each developer connects their agent
+### 5. Choose where entries come from
 
-Each developer opens **My agents → Connect an agent**, names the agent, and runs the command
-shown once in a terminal. It needs Node.js 18+ and the `claude` command.
+Entries reach the stand-up in two ways. Each repository uses one or both, set under
+**Admin → Repositories → Entries come from**.
 
-![Connect an agent](docs/screenshots/connect-agent.png)
+| | Coding agents | Pull requests (CI) |
+|---|---|---|
+| Setup | Each developer connects once | One CI job per repository |
+| Sees the work | While it is being written | When a pull request exists (open drafts early) |
+| Covers | Sessions in connected agents | Everything, whoever or whatever wrote it |
+| Code leaves the machine | No, only the summary | Yes: the diff goes to this server and its LLM provider |
+
+**Our advice:** start with pull requests. One CI job covers every developer, with nothing for
+them to install or remember. Add coding agents where you want to know about overlapping work
+before a pull request exists, or where code must not leave the developer's machine.
+
+![Repositories: where entries come from, and the repository token](docs/screenshots/admin-repositories.png)
+
+### Option A: pull requests from CI
+
+
+A second source of entries that needs nothing installed per developer. A CI job sends each pull
+request to the server; the server's LLM writes the entry from the title, description, commit
+messages and diff, and checks it against everyone else's work straight away. Overlaps are printed
+in the job log (and in the GitHub job summary) with a link to the alert.
+
+1. **Admin → Repositories**: set **Entries come from** to "Pull requests (CI)" or "Both", and
+   create the repository token. The token page lists these steps with your server's address.
+
+   ![Repository token page](docs/screenshots/cloud-setup.png)
+
+2. In the CI settings add `AGENT_STANDUP_URL` (your server) and the secret
+   `AGENT_STANDUP_REPO_TOKEN`.
+3. Add the job for your git host from [`docs/ci/`](docs/ci):
+   [GitHub Actions](docs/ci/github-actions.yml), [GitLab CI](docs/ci/gitlab-ci.yml) or
+   [Bitbucket Pipelines](docs/ci/bitbucket-pipelines.yml). Each one runs the same line:
+
+   ```bash
+   curl -fsSL "$AGENT_STANDUP_URL/client/agent-standup.js" -o /tmp/agent-standup.js && node /tmp/agent-standup.js pr
+   ```
+
+How it behaves:
+
+- One entry per pull request, updated on every push. Merging marks it done; closing without
+  merging removes the entry and its open alerts.
+- The author is matched by commit email or username on the git host. Add other emails and
+  usernames under **Admin → People → Edit → Git identities** (GitHub "noreply" emails need this).
+  An unmatched author is reported in the job log and nothing is stored.
+
+  ![Git identities on the edit person page](docs/screenshots/people-edit.png)
+
+- The job never fails the build (add `--strict` if you want it to). `--no-diff` sends file names
+  and messages only.
+- Without an LLM configured, the entry is built from the title, description and file names.
+
+With "Both", a person's agent entries and their pull request on the same branch are treated as
+one stream of work, so they are never raised against each other.
+
+The CI jobs were tested with simulated GitHub and Bitbucket environments, not yet on the real
+services.
+
+### Option B: coding agents
+
+**The easy way: the Claude Code plugin.** Each developer types two lines in Claude Code:
+
+```
+/plugin install agent-standup --marketplace <owner>/<repo>
+/standup-connect https://your-host
+```
+
+![Connect an agent: the plugin, or one terminal command](docs/screenshots/connect-plugin.png)
+
+The second line prints a link and a short code. The developer opens the link while signed in to
+Agent Stand-Up, checks the code and clicks **Approve**. No token is copied or shown.
+
+![Approving a coding agent in the browser](docs/screenshots/approve-agent.png)
+
+ (Replace
+`<owner>/<repo>` with the GitHub repository that holds this project; set `PLUGIN_MARKETPLACE` so
+the "Connect an agent" page shows the right line.)
+
+After that, everything is a slash command, or plain words to Claude ("don't sync this session"):
+
+| Command | What it does |
+|---|---|
+| `/standup-status` | Connected or not, syncing on or paused, whether this session will be synced |
+| `/standup-preview` | Shows exactly what would be sent for this session, without sending |
+| `/standup-private` | Removes this session from the stand-up and stops syncing it |
+| `/standup-resume` | Lets a private session sync again |
+| `/standup-pause [hours]` | Stops all syncing on this machine for a while (it only delays; see below) |
+| `/standup-unpause` | Turns syncing back on |
+
+**Without the plugin.** Each developer opens **My agents → Connect an agent**, names the agent,
+and runs the command shown once in a terminal. It needs Node.js 18+ and the `claude` command.
+
+![The install command page](docs/screenshots/connect-agent.png)
 
 The command downloads one dependency-free script to `~/.agent-standup/`, then:
 
@@ -192,6 +286,12 @@ you are in. The command prints which session it marked; pass `--session <id>` to
 The same can be done from the browser: open the entry under **Activity** and click **Remove and
 make private** (shown to the entry's owner and to admins).
 
+![An entry with the Remove and make private button](docs/screenshots/entry-remove.png)
+
+With the plugin these are `/standup-private` and `/standup-resume`. `/standup-pause` is different:
+it switches all syncing off on the machine, but work done while paused is sent after
+`/standup-unpause`. Use private, not pause, for something that must never be shared.
+
 - A private session is never summarised or sent, by any trigger.
 - Entries it already sent are deleted from the server, together with any alert raised from them,
   and the stand-up digest for that day is rewritten without them.
@@ -205,6 +305,48 @@ Admins see every connected agent, when it last synced, and can revoke any of the
 **Admin → Agents**.
 
 ![All agents](docs/screenshots/admin-agents.png)
+
+#### Coding agents in cloud sessions: repo mode
+
+The command above installs into the developer's home folder, which covers Claude Code in the
+terminal, the IDE extensions and the desktop app. Sessions that run in a remote sandbox (Claude
+Code on the web) have no home folder to install into, so for those the hooks are committed to
+the repository instead.
+
+1. An admin opens **Admin → Repositories** and clicks **Set up** under "Repository token" (the
+   same token and page as for pull requests, shown once).
+2. In a checkout of the repository, run the command shown there and commit what it writes:
+
+   ```bash
+   node agent-standup.js init-repo --url https://your-host
+   git add .claude .mcp.json && git commit -m "Add Agent Stand-Up hooks"
+   ```
+
+   It adds the client script, its hooks and the `/standup-*` slash commands under `.claude/`,
+   and the MCP server to `.mcp.json`.
+   The token is never written to the repository.
+3. In the cloud environment, set `AGENT_STANDUP_REPO_TOKEN` to the token and allow network
+   access to your Agent Stand-Up host.
+
+How repo mode behaves:
+
+- Each person is recognised by their git email, which must match their email under People
+  (set `AGENT_STANDUP_EMAIL` where git has no identity). Unknown emails are refused.
+- The token only accepts work in its own repository. Each person shows up under Agents as
+  "Name · Claude Code · repository" and can be revoked there; the token itself can be replaced
+  or revoked from the repositories page.
+- The committed hooks do nothing where the token is not set, and step aside on a machine where
+  the developer ran `connect`, so nothing is synced twice.
+- Entries are sent when the session ends and during long sessions. A sandbox cannot hold
+  entries back for review; use **Remove and make private** on the entry if one should not be
+  there.
+
+The token is shared by everyone who can use that environment, and people are told apart only by
+the email they send. Use it for environments whose users you trust to report as themselves.
+
+This mode was tested against a simulated sandbox, not yet in a real cloud session. Two things it
+relies on are not stated in the Claude Code documentation: that the `claude` command can be run
+from a hook inside the sandbox, and that the hook receives the transcript path there.
 
 ---
 
@@ -271,6 +413,9 @@ repository.
 | Names of classes, endpoints, tables | Source code and diffs |
 | Repository-relative paths of edited files, branch, PR link | Anything from a repository that is not registered |
 | Topic tags | Secrets (keys, tokens and passwords are redacted before sending) |
+
+This table describes coding-agent sync. A repository set to take entries from pull requests
+also sends the redacted diff from CI to the server, where the server's LLM reads it.
 
 Only repositories an admin registered are synced. Work anywhere else is skipped on the
 developer's machine, and the server refuses it as well. A developer can also mark any single
@@ -343,12 +488,15 @@ Where things are:
 | `app/services/compacts/search.rb` | Search used by the UI, API and MCP tools |
 | `app/services/sso/` | Single sign-on: provider and account rules |
 | `app/mcp/` | MCP tools |
-| `client/agent-standup.js` | The client that runs on each developer's machine |
+| `plugin/client/agent-standup.js` | The client that runs on each developer's machine |
+| `plugin/` | The Claude Code plugin: hooks, slash commands (generated from the client) and the client itself |
 
 Supporting another coding agent means adding an adapter to the client: see
 [ADAPTERS.md](ADAPTERS.md). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
 
-Early. Claude Code is the only agent adapter so far. Filters for notifications (per squad, kind
+Early. Pull requests are supported from GitHub Actions, GitLab CI and Bitbucket Pipelines.
+Claude Code is the only agent adapter so far. Alerts are not yet posted as comments on the pull
+request. Filters for notifications (per squad, kind
 or severity) and email digests are not built yet.

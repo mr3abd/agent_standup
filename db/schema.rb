@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -25,6 +25,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "repository_id"
+    t.index ["repository_id"], name: "index_agents_on_repository_id"
     t.index ["token_digest"], name: "index_agents_on_token_digest", unique: true
     t.index ["user_id"], name: "index_agents_on_user_id"
   end
@@ -94,6 +96,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
     t.index ["work_date"], name: "index_compacts_on_work_date"
   end
 
+  create_table "pairings", force: :cascade do |t|
+    t.string "code", null: false
+    t.string "secret_digest", null: false
+    t.string "machine"
+    t.bigint "agent_id"
+    t.text "agent_token"
+    t.datetime "expires_at", null: false
+    t.datetime "approved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agent_id"], name: "index_pairings_on_agent_id"
+    t.index ["code"], name: "index_pairings_on_code", unique: true
+  end
+
   create_table "private_sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "session_id", null: false
@@ -108,7 +124,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
     t.string "remote_url", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "token_digest"
+    t.datetime "token_created_at"
+    t.string "source", default: "agents", null: false
     t.index ["remote_url"], name: "index_repositories_on_remote_url", unique: true
+    t.index ["token_digest"], name: "index_repositories_on_token_digest", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -349,11 +369,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
     t.bigint "squad_id"
     t.datetime "invitation_accepted_at"
     t.string "sso_subject"
+    t.text "git_identities"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["squad_id"], name: "index_users_on_squad_id"
     t.index ["sso_subject"], name: "index_users_on_sso_subject", unique: true
   end
 
+  add_foreign_key "agents", "repositories"
   add_foreign_key "agents", "users"
   add_foreign_key "alert_compacts", "alerts", on_delete: :cascade
   add_foreign_key "alert_compacts", "compacts", on_delete: :cascade
@@ -364,6 +386,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
   add_foreign_key "compacts", "repositories", on_delete: :nullify
   add_foreign_key "compacts", "squads", on_delete: :nullify
   add_foreign_key "compacts", "users"
+  add_foreign_key "pairings", "agents"
   add_foreign_key "private_sessions", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade

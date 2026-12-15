@@ -15,13 +15,30 @@
 <% else %>
   <div class="card overflow-x-auto">
     <table class="min-w-full divide-y divide-slate-200">
-      <thead><tr><th class="th">Repository</th><th class="th">Matched remote</th><th class="th">Entries</th><th class="th"></th></tr></thead>
+      <thead><tr><th class="th">Repository</th><th class="th">Matched remote</th><th class="th">Entries</th><th class="th">Entries come from</th><th class="th">Repository token</th><th class="th"></th></tr></thead>
       <tbody class="divide-y divide-slate-100">
         <% @repositories.each do |repository| %>
           <tr>
             <td class="td font-medium text-slate-900"><%= repository.name %></td>
             <td class="td font-mono text-xs"><%= repository.remote_url %></td>
             <td class="td"><%= repository.compacts.size %></td>
+            <td class="td">
+              <%= form_with model: repository, url: admin_repository_path(repository), class: "flex items-center gap-2" do |form| %>
+                <%= form.select :source, Repository::SOURCES.map { |key, label| [ label, key ] }, {}, class: "input w-44 py-1 text-xs", "aria-label": "Entries come from" %>
+                <%= form.submit "Save", class: "btn btn-sm" %>
+              <% end %>
+            </td>
+            <td class="td">
+              <div class="flex flex-wrap items-center gap-2">
+                <% if repository.token? %>
+                  <%= badge("Token active", "bg-emerald-100 text-emerald-800") %>
+                  <%= button_to "Replace", token_admin_repository_path(repository), class: "btn btn-sm", form: { data: { turbo_confirm: "Replace the token for #{repository.name}? The current one stops working." } } %>
+                  <%= button_to "Revoke", token_admin_repository_path(repository), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Revoke the token for #{repository.name}? Cloud sessions in it stop syncing." } } %>
+                <% else %>
+                  <%= button_to "Set up", token_admin_repository_path(repository), class: "btn btn-sm" %>
+                <% end %>
+              </div>
+            </td>
             <td class="td text-right"><%= button_to "Remove", admin_repository_path(repository), method: :delete, class: "btn btn-sm btn-danger", form: { data: { turbo_confirm: "Remove #{repository.name}? New work in it will no longer be accepted." } } %></td>
           </tr>
         <% end %>

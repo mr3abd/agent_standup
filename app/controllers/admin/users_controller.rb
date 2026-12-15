@@ -47,5 +47,5 @@ class Admin::UsersController < Admin::BaseController
 
   private
     def set_user = @user = User.find(params[:id])
-    def user_params = params.require(:user).permit(:name, :email_address, :role, :squad_id)
+    def user_params = params.require(:user).permit(:name, :email_address, :role, :squad_id, :git_identities)
 end

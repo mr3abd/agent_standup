@@ -18,11 +18,20 @@ Rails.application.routes.draw do
     end
   end
 
+  get "pair", to: "pairings#new", as: :new_pairing
+  get "pair/:code", to: "pairings#show", as: :pairing
+  patch "pair/:code", to: "pairings#update"
+
   namespace :admin do
     resources :squads, except: %i[show new]
     resources :users, except: %i[show new], path: "people"
     resources :agents, only: %i[index destroy]
-    resources :repositories, only: %i[index create destroy]
+    resources :repositories, only: %i[index create update destroy] do
+      member do
+        post :token
+        delete :token, action: :revoke_token
+      end
+    end
     resource :settings, only: %i[show update] do
       post :run_standup
       post :reembed
@@ -33,6 +42,9 @@ Rails.application.routes.draw do
     namespace :v1 do
       get "me", to: "me#show"
       resources :compacts, only: :create
+      post "pull_requests", to: "pull_requests#create"
+      post "pairings", to: "pairings#create"
+      post "pairings/claim", to: "pairings#claim"
       post "private_sessions", to: "private_sessions#create"
       delete "private_sessions", to: "private_sessions#destroy"
       get "briefing", to: "briefings#show"

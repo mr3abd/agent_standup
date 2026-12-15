@@ -5,6 +5,8 @@ class Agent < ApplicationRecord
   TOKEN_PREFIX = "asu_"
 
   belongs_to :user
+  # Set for agents that sign in with a repository token (repo mode). They may only sync that repository.
+  belongs_to :repository, optional: true
   has_many :compacts, dependent: :nullify
 
   attr_reader :plain_token
@@ -16,6 +18,7 @@ class Agent < ApplicationRecord
   before_validation :issue_token, on: :create
 
   scope :active, -> { where(revoked_at: nil) }
+  scope :personal, -> { where(repository_id: nil) }
   scope :ordered, -> { order(created_at: :desc) }
 
   def self.digest(token) = OpenSSL::Digest::SHA256.hexdigest(token.to_s)

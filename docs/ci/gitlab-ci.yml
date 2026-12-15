@@ -1,0 +1,19 @@
+# Agent Stand-Up for GitLab CI. Add this job to your .gitlab-ci.yml
+#
+# Settings > CI/CD > Variables:
+#   AGENT_STANDUP_URL         the address of your Agent Stand-Up server
+#   AGENT_STANDUP_REPO_TOKEN  the repository token from Admin > Repositories (masked)
+#
+# The job runs in merge request pipelines. If your project had none before, check that your
+# other jobs' rules do not now start a second pipeline for the same push.
+agent-standup:
+  stage: .pre
+  image: node:22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: 0 # the diff against the target branch needs the history
+  allow_failure: true
+  script:
+    - curl -fsSL "$AGENT_STANDUP_URL/client/agent-standup.js" -o /tmp/agent-standup.js
+    - node /tmp/agent-standup.js pr

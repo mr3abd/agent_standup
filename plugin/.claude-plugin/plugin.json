@@ -1,0 +1,8 @@
+{
+  "name": "agent-standup",
+  "version": "0.1.0",
+  "description": "Daily stand-up between AI coding agents: syncs a short summary of each session to your team's Agent Stand-Up server so duplicated and conflicting work is found before pull requests meet.",
+  "author": { "name": "Agent Stand-Up contributors" },
+  "license": "MIT",
+  "keywords": ["standup", "team", "sync"]
+}

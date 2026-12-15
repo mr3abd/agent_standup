@@ -105,4 +105,4 @@ jobs:
         run: bin/rails db:test:prepare test
 
       - name: Run client tests
-        run: node --test client/
+        run: node --test plugin/client/

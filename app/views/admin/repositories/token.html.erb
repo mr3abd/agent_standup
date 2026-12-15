@@ -1,0 +1,43 @@
+<%= page_title "Repository token for #{@repository.name}", "One token for two uses: pull requests sent by CI, and coding-agent sessions that run in the cloud." do %>
+  <%= link_to "All repositories", admin_repositories_path, class: "btn" %>
+<% end %>
+<div class="max-w-3xl space-y-4">
+  <div class="card p-4" data-controller="clipboard">
+    <h2 class="text-sm font-semibold text-slate-900">Repository token</h2>
+    <p class="hint">Shown only now. If you lose it, replace it from the repositories page.</p>
+    <pre class="mt-2 rounded-md bg-slate-900 p-3 text-xs break-all whitespace-pre-wrap text-slate-100" data-clipboard-target="source"><%= @token %></pre>
+    <div class="mt-2 text-right"><button type="button" class="btn btn-sm" data-clipboard-target="button" data-action="clipboard#copy">Copy token</button></div>
+  </div>
+  <div class="card p-4">
+    <h2 class="text-sm font-semibold text-slate-900">Use A: pull requests from CI</h2>
+    <p class="hint">
+      Every pull request becomes a stand-up entry, written by this server's LLM from the title, description and diff, and is checked for overlap straight away.
+      <% unless @repository.pull_requests? %><strong>Turn it on first:</strong> set "Entries come from" to "Pull requests (CI)" or "Both" on the repositories page.<% end %>
+    </p>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+      <li>In your CI settings add <code>AGENT_STANDUP_URL</code> = <code><%= root_url.chomp("/") %></code> and the secret <code>AGENT_STANDUP_REPO_TOKEN</code> = the token above.</li>
+      <li>Add the job from <code>docs/ci/</code> in the Agent Stand-Up repository: <code>github-actions.yml</code>, <code>gitlab-ci.yml</code> or <code>bitbucket-pipelines.yml</code>. It runs:</li>
+    </ul>
+    <pre class="mt-2 rounded-md bg-slate-900 p-3 text-xs break-all whitespace-pre-wrap text-slate-100">curl -fsSL "$AGENT_STANDUP_URL/client/agent-standup.js" -o /tmp/agent-standup.js &amp;&amp; node /tmp/agent-standup.js pr</pre>
+    <p class="hint">The diff is sent to this server and to its LLM provider. Authors are matched by commit email or git username; add those under People &rarr; Edit &rarr; Git identities.</p>
+  </div>
+  <h2 class="pt-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Use B: coding-agent sessions in the cloud</h2>
+  <div class="card p-4">
+    <h2 class="text-sm font-semibold text-slate-900">1. Add the hooks to the repository</h2>
+    <p class="hint">Run once in a checkout of <%= @repository.name %>, then commit the files it writes. The token is not written to the repository.</p>
+    <pre class="mt-2 rounded-md bg-slate-900 p-3 text-xs break-all whitespace-pre-wrap text-slate-100">curl -fsSL <%= client_script_url %> -o /tmp/agent-standup.js &amp;&amp; node /tmp/agent-standup.js init-repo --url <%= root_url.chomp("/") %>
+git add .claude .mcp.json &amp;&amp; git commit -m "Add Agent Stand-Up hooks"</pre>
+  </div>
+  <div class="card p-4">
+    <h2 class="text-sm font-semibold text-slate-900">2. Configure the cloud environment</h2>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+      <li>Add the environment variable <code>AGENT_STANDUP_REPO_TOKEN</code> with the token above.</li>
+      <li>Allow network access to <code><%= request.host %></code>.</li>
+      <li>Each person is recognised by their git email, which must match their email under People. If the environment has no git identity, also set <code>AGENT_STANDUP_EMAIL</code>.</li>
+    </ul>
+  </div>
+  <div class="card border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+    This token is shared by everyone who can use the environment, and people are told apart only by the email they send.
+    Give it only to environments whose users you trust to report as themselves. Each person appears under Agents and can be revoked there.
+  </div>
+</div>

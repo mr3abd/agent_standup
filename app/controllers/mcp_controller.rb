@@ -6,8 +6,8 @@ class McpController < ActionController::API
   def handle
     return head(:method_not_allowed, allow: "POST") unless request.post?
 
-    agent = Agent.authenticate(request.authorization.to_s[/\ABearer (.+)\z/, 1])
-    return render(json: { error: "unauthorized" }, status: :unauthorized) unless agent
+    agent = AgentAuth.call(request)
+    return render(json: { error: agent.code, message: agent.message }, status: agent.status) if agent.is_a?(AgentAuth::Failure)
 
     server = MCP::Server.new(
       name: "agent-standup", version: "1.0.0",

@@ -1,6 +1,6 @@
 # Adding a coding agent
 
-Agent Stand-Up reads sessions through adapters in `client/agent-standup.js`. Claude Code is the
+Agent Stand-Up reads sessions through adapters in `plugin/client/agent-standup.js`. Claude Code is the
 only one today. An adapter is a plain object with three functions:
 
 ```js

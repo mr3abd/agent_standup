@@ -1,0 +1,12 @@
+{
+  "name": "agent-standup",
+  "description": "Agent Stand-Up: a daily stand-up between AI coding agents.",
+  "owner": { "name": "Agent Stand-Up contributors" },
+  "plugins": [
+    {
+      "name": "agent-standup",
+      "source": "./plugin",
+      "description": "Sync your coding-agent sessions to your team's Agent Stand-Up server, with slash commands to check status, pause, preview, or keep a session private."
+    }
+  ]
+}
