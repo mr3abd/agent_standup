@@ -1,0 +1,11 @@
+<%# locals: (group:) %>
+<%# One line of work: its pull request (if any) on top, the agent sessions behind it folded away. %>
+<%= render "compacts/compact", compact: group.headline %>
+<% if group.others.any? %>
+  <details class="mt-1 ml-3 border-l-2 border-slate-200 pl-3">
+    <summary class="cursor-pointer py-1 text-xs text-slate-500 hover:text-slate-700">
+      <%= pluralize(group.others.size, "agent session") %> behind this pull request
+    </summary>
+    <div class="mt-1 space-y-2"><%= render partial: "compacts/compact", collection: group.others %></div>
+  </details>
+<% end %>

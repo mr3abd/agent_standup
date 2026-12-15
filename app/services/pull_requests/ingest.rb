@@ -41,6 +41,7 @@ module PullRequests
           product_summary: summary.product_summary.to_s.truncate(4000), tech_summary: summary.tech_summary.to_s.truncate(6000)
         )
         compact.replace_signals(files: Array(@params[:files]).first(Compact::MAX_SIGNALS_PER_KIND), artifacts: summary.artifacts, topics: summary.topics)
+        Compacts::LinkPullRequest.new(compact).call
       end
 
       Result.new(compact: compact, alerts: check(compact), summarized_by: summary.by, removed: false)

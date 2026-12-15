@@ -58,4 +58,27 @@ entries.each_with_index do |(who, days_ago, branch, status, product, tech, files
     files: files, artifacts: artifacts, topics: topics
   }).call
 end
+# One entry that came from a pull request (sent by CI) instead of from an agent session.
+repo.update!(source: "both")
+pull_request = Compact.find_or_initialize_by(session_id: "pr:#{repo.id}:128")
+pull_request.update!(
+  user: people["Mona"], repository: repo, work_date: today, branch: "feature/invoice-email", status: "in_progress",
+  pr_url: "https://github.com/acme/school/pull/128",
+  product_summary: "Parents receive their invoice by email as a PDF attachment when it is issued.",
+  tech_summary: "Adds InvoiceMailer#issued and SendInvoiceJob, reusing the InvoicePdf renderer. New invoices.emailed_at column so an invoice is not sent twice."
+)
+pull_request.replace_signals(
+  files: %w[app/mailers/invoice_mailer.rb app/jobs/send_invoice_job.rb app/services/invoice_pdf.rb db/schema.rb],
+  artifacts: %w[InvoiceMailer#issued SendInvoiceJob invoices.emailed_at], topics: %w[invoices email pdf]
+)
+# ...and the agent session behind it, written on a differently named local branch. It names the
+# pull request, so both are shown and compared as one line of work.
+Compacts::Ingest.new(agent: agents["Mona"], params: {
+  session_id: "seed-pr-session", work_date: today.iso8601, repository_remote: repo.remote_url, branch: "mona/invoice-mail-wip",
+  status: "in_progress", pr_url: "https://github.com/acme/school/pull/128",
+  product_summary: "Working out how issued invoices get emailed to parents.",
+  tech_summary: "Drafted InvoiceMailer#issued and a job to send it after the invoice is issued; opened pull request 128.",
+  files: %w[app/mailers/invoice_mailer.rb app/jobs/send_invoice_job.rb], artifacts: %w[InvoiceMailer#issued SendInvoiceJob], topics: %w[invoices email]
+}).call
+
 puts "Seeded #{Compact.count} entries for #{today}. Sign in as admin@example.com / password123, then run: bin/rails standup:run"

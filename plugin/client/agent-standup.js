@@ -237,7 +237,7 @@ const claudeCode = {
           }
         } else if (block.type === "tool_result") {
           const text = typeof block.content === "string" ? block.content : JSON.stringify(block.content || "");
-          const pr = text.match(/https?:\/\/[^\s"'\\]+\/(?:pull|merge_requests)\/\d+/);
+          const pr = text.match(/https?:\/\/[^\s"'\\]+\/(?:pull|merge_requests|pull-requests)\/\d+/);
           if (pr) day.prUrl = pr[0];
         }
       }
