@@ -7,9 +7,15 @@
 //
 //   agent-standup.js connect --url https://standup.example.com --token asu_...
 //   agent-standup.js sync [--dry-run] [--days 2] [--session <id>]
+//   agent-standup.js private [--session <id>]   keep a session out of the stand-up, and remove what was sent
+//   agent-standup.js resume [--session <id>]    let it be synced again
 //   agent-standup.js briefing
 //   agent-standup.js status
 //   agent-standup.js disconnect
+//
+// Syncs happen on their own: when a session ends, when one starts (to catch up), and during a
+// long session after a finished turn, at most once every 30 minutes per session.
+// Start a session that must never be synced with: AGENT_STANDUP_PRIVATE=1 claude
 "use strict";
 
 const fs = require("fs");
@@ -22,6 +28,11 @@ const CONFIG = path.join(HOME, "config.json");
 const STATE = path.join(HOME, "state.json");
 const LOCK = path.join(HOME, "sync.lock");
 const LOG = path.join(HOME, "sync.log");
+const STOPS = path.join(HOME, "stop-syncs.json");
+const PRIVATE = path.join(HOME, "private.json"); // sessions that must never be synced
+const SEEN = path.join(HOME, "seen.json"); // sessions our hooks saw, to find "the current session"
+const PRIVATE_ENV = "AGENT_STANDUP_PRIVATE";
+const STOP_SYNC_MINUTES = 30; // default; override with "stopSyncMinutes" in config.json, 0 turns it off
 const SELF = path.resolve(__filename);
 const INTERNAL = "AGENT_STANDUP_INTERNAL"; // set while we run the agent ourselves, so our hooks do not recurse
 const HOOK_MARK = "agent-standup.js";
@@ -326,6 +337,7 @@ async function sync(args) {
     const me = await api(config, "GET", "/api/v1/me");
     if (!me.ok) throw new Error(me.status === 401 ? "The server rejected this token (revoked?). Connect again." : `Server answered ${me.status}`);
     const registered = new Set(me.data.repositories || []);
+    if (!dryRun) await pushPrivateMarks(config);
     const state = readJson(STATE, { synced: {} });
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
     const earliest = localDate(since);
@@ -335,6 +347,10 @@ async function sync(args) {
       for (const file of adapter.listSessions(since)) {
         const session = adapter.readSession(file);
         if (onlySession && session.sessionId !== onlySession) continue;
+        if (isPrivate(session.sessionId)) {
+          if (dryRun) console.log(`--- ${session.sessionId} is private: nothing would be sent ---`);
+          continue;
+        }
 
         for (const day of session.days) {
           if (day.date < earliest) continue;
@@ -379,11 +395,20 @@ async function sync(args) {
             continue;
           }
 
+          // The summary took a while to write: the session may have been marked private meanwhile.
+          if (isPrivate(session.sessionId)) continue;
           const response = await api(config, "POST", "/api/v1/compacts", compact);
-          if (response.ok) {
+          if (isPrivate(session.sessionId)) {
+            await pushPrivateMarks(config, true);
+          } else if (response.ok) {
             pushed += 1;
             state.synced[key] = day.lastTimestamp;
             say(`Synced ${day.date} ${repo.normalized} @ ${compact.branch}`);
+          } else if (response.data.error === "session_private") {
+            // Marked private from another machine: remember it here so it is not summarised again.
+            const marks = readPrivate();
+            marks[session.sessionId] = { at: new Date().toISOString(), cwd: day.cwd, server: true };
+            writeJson(PRIVATE, marks);
           } else {
             say(`! ${key}: server answered ${response.status} ${response.data.message || ""}`);
           }
@@ -455,14 +480,192 @@ function readStdin() {
 async function hook(event) {
   if (process.env[INTERNAL]) return;
   const input = safeParse(readStdin());
+  if (input.session_id) {
+    noteSeen(input.session_id, input.cwd);
+    if (process.env[PRIVATE_ENV] && !isPrivate(input.session_id)) markPrivate(input.session_id, input.cwd);
+    if (isPrivate(input.session_id)) {
+      // Nothing from this session is sent. Still tell the server if it does not know yet.
+      if (readPrivate()[input.session_id].server !== true) syncInBackground(["--session", input.session_id]);
+      if (event !== "session-start") return;
+    }
+  }
 
   if (event === "session-end") {
     syncInBackground(input.session_id ? ["--session", input.session_id] : []);
+  } else if (event === "stop") {
+    // A session can stay open for days. After a finished turn, sync it now and then so its work
+    // reaches tonight's stand-up without waiting for the session to close.
+    const minutes = stopSyncMinutes(readJson(CONFIG, {}));
+    if (input.session_id && dueForStopSync(input.session_id, minutes)) syncInBackground(["--session", input.session_id]);
   } else if (event === "session-start") {
     syncInBackground();
     const text = await briefing(input.cwd).catch(() => "");
     if (text) process.stdout.write(text + "\n");
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Private sessions: never synced, and whatever was already sent is removed from the server.
+
+function readPrivate() {
+  return readJson(PRIVATE, {});
+}
+
+function isPrivate(sessionId) {
+  return Boolean(readPrivate()[sessionId]);
+}
+
+// The local mark is what stops the sync, so it is written first and never depends on the network.
+function markPrivate(sessionId, cwd) {
+  const marks = readPrivate();
+  marks[sessionId] = { at: new Date().toISOString(), cwd: cwd || null, server: false };
+  writeJson(PRIVATE, marks);
+}
+
+// Tells the server about marks it has not confirmed, which also removes entries already sent.
+// With "again", confirmed marks are sent too: used when an entry may have slipped through.
+async function pushPrivateMarks(config, again = false) {
+  const results = {};
+  for (const [sessionId, mark] of Object.entries(readPrivate())) {
+    if (mark.server === true && !again) continue;
+    const response = await api(config, "POST", "/api/v1/private_sessions", { session_id: sessionId }).catch(() => null);
+    if (!response || !response.ok) continue;
+    results[sessionId] = response.data;
+    const marks = readPrivate();
+    if (marks[sessionId]) {
+      marks[sessionId].server = true;
+      writeJson(PRIVATE, marks);
+    }
+  }
+  return results;
+}
+
+function noteSeen(sessionId, cwd, now = Date.now()) {
+  const seen = readJson(SEEN, {});
+  seen[sessionId] = { at: now, cwd: cwd || (seen[sessionId] && seen[sessionId].cwd) || null };
+  for (const id of Object.keys(seen)) {
+    if (now - seen[id].at > 14 * 24 * 60 * 60 * 1000) delete seen[id];
+  }
+  writeJson(SEEN, seen);
+}
+
+function sameProject(a, b) {
+  if (!a || !b) return false;
+  if (path.resolve(a) === path.resolve(b)) return true;
+  const [first, second] = [repoFor(a), repoFor(b)];
+  return Boolean(first && second && first.root === second.root);
+}
+
+// Sessions that worked in this folder (or its repository), most recently active first.
+function sessionsIn(cwd, now = Date.now()) {
+  const found = new Map();
+  const add = (id, at, where) => {
+    if (sameProject(where, cwd) && (!found.has(id) || found.get(id).at < at)) found.set(id, { id, at, cwd: where });
+  };
+  for (const [id, entry] of Object.entries(readJson(SEEN, {}))) add(id, entry.at, entry.cwd);
+  for (const adapter of ADAPTERS) {
+    const files = adapter.listSessions(now - 14 * 24 * 60 * 60 * 1000).map((file) => ({ file, at: fs.statSync(file).mtimeMs }));
+    for (const { file, at } of files.sort((a, b) => b.at - a.at).slice(0, 200)) {
+      const session = adapter.readSession(file);
+      const day = [...session.days].reverse().find((item) => item.cwd);
+      if (day) add(session.sessionId, at, day.cwd);
+    }
+  }
+  return [...found.values()].sort((a, b) => b.at - a.at);
+}
+
+function ago(at, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - at) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes < 90) return `${minutes} min ago`;
+  return minutes < 48 * 60 ? `${Math.round(minutes / 60)} hours ago` : `${Math.round(minutes / 1440)} days ago`;
+}
+
+function pickSession(args, cwd) {
+  if (typeof args.session === "string") return { id: args.session, cwd: null, others: [] };
+  const sessions = sessionsIn(cwd);
+  if (!sessions.length) throw new Error(`No coding-agent session found for ${cwd}. Pass --session <id>.`);
+  return { ...sessions[0], others: sessions.slice(1).filter((item) => Date.now() - item.at < 6 * 60 * 60 * 1000) };
+}
+
+async function makePrivate(args) {
+  const cwd = process.cwd();
+  const session = pickSession(args, cwd);
+  markPrivate(session.id, session.cwd || cwd);
+  console.log(`Session ${session.id} is now private${session.at ? ` (last active ${ago(session.at)})` : ""}. It will not be synced.`);
+
+  const config = readJson(CONFIG, null);
+  const result = config && config.url ? (await pushPrivateMarks(config, true))[session.id] : null;
+  if (result) {
+    const removed = result.entries_removed
+      ? `${result.entries_removed} ${result.entries_removed === 1 ? "entry" : "entries"} already sent ${result.entries_removed === 1 ? "was" : "were"} removed from the server` +
+        (result.alerts_removed ? `, with ${result.alerts_removed} ${result.alerts_removed === 1 ? "alert" : "alerts"} raised from them.` : ".")
+      : "Nothing from it was on the server.";
+    console.log(removed);
+    if (result.entries_removed) {
+      console.log("A notification already sent to a webhook cannot be taken back. If a real secret was in an entry, rotate it.");
+    }
+  } else {
+    console.log("! The server could not be reached. The session stays private here, and the server is told on the next sync.");
+    process.exitCode = 1;
+  }
+
+  for (const other of session.others) {
+    console.log(`  Also active in this project: ${other.id} (${ago(other.at)}). If you meant that one: private --session ${other.id}`);
+  }
+  console.log(`Undo with: node ${SELF} resume --session ${session.id}`);
+}
+
+async function resume(args) {
+  const marks = readPrivate();
+  let sessionId = typeof args.session === "string" ? args.session : null;
+  if (!sessionId) {
+    const here = sessionsIn(process.cwd()).find((item) => marks[item.id]);
+    const all = Object.keys(marks);
+    sessionId = here ? here.id : all.length === 1 ? all[0] : null;
+  }
+  if (!sessionId || !marks[sessionId]) {
+    const list = Object.keys(marks);
+    throw new Error(list.length ? `Which session? Private sessions: ${list.join(", ")}. Pass --session <id>.` : "No session is private.");
+  }
+
+  const response = await api(loadConfig(), "DELETE", `/api/v1/private_sessions?session_id=${encodeURIComponent(sessionId)}`).catch(() => null);
+  if (!response || !response.ok) throw new Error("The server could not be reached, so the session is still private. Try again.");
+
+  delete marks[sessionId];
+  writeJson(PRIVATE, marks);
+  // Forget what was synced before, so the whole session is summarised and sent again.
+  const state = readJson(STATE, { synced: {} });
+  for (const key of Object.keys(state.synced)) {
+    if (key.startsWith(`${sessionId}|`)) delete state.synced[key];
+  }
+  writeJson(STATE, state);
+  const stops = readJson(STOPS, {});
+  delete stops[sessionId];
+  writeJson(STOPS, stops);
+
+  console.log(`Session ${sessionId} will be synced again, including the work done while it was private.`);
+  console.log(`It goes out with the next sync. To send it now: node ${SELF} sync --session ${sessionId}`);
+}
+
+function stopSyncMinutes(config) {
+  const value = Number(config && config.stopSyncMinutes);
+  return Number.isFinite(value) && value >= 0 ? value : STOP_SYNC_MINUTES;
+}
+
+// True at most once per interval for each session. No network and no agent call: this runs after
+// every turn, so it has to cost nothing when it is not time yet.
+function dueForStopSync(sessionId, minutes, now = Date.now()) {
+  if (!minutes) return false;
+  const stops = readJson(STOPS, {});
+  if (now - (stops[sessionId] || 0) < minutes * 60 * 1000) return false;
+
+  stops[sessionId] = now;
+  for (const id of Object.keys(stops)) {
+    if (now - stops[id] > 7 * 24 * 60 * 60 * 1000) delete stops[id];
+  }
+  writeJson(STOPS, stops);
+  return true;
 }
 
 function safeParse(text) {
@@ -500,7 +703,7 @@ function installHooks(remove = false) {
   }
   settings.hooks = settings.hooks || {};
   const command = (event) => `"${process.execPath}" "${path.join(HOME, "agent-standup.js")}" hook ${event}`;
-  for (const [name, event] of [["SessionStart", "session-start"], ["SessionEnd", "session-end"]]) {
+  for (const [name, event] of [["SessionStart", "session-start"], ["SessionEnd", "session-end"], ["Stop", "stop"]]) {
     const groups = withoutOurHooks(settings.hooks[name]);
     if (!remove) groups.push({ hooks: [{ type: "command", command: command(event), timeout: 10 }] });
     if (groups.length) settings.hooks[name] = groups;
@@ -543,7 +746,8 @@ async function connect(args) {
   console.log(mcp ? `  MCP:   "${MCP_NAME}" server registered` : `  MCP:   could not register automatically. Run: claude mcp add --transport http --scope user ${MCP_NAME} ${config.url}/mcp --header "Authorization: Bearer <token>"`);
   const repositories = me.data.repositories || [];
   console.log(repositories.length ? `  Synced repositories: ${repositories.join(", ")}` : "  No repositories are registered on the server yet, so nothing will sync. Ask an admin to add one.");
-  console.log("\nYour work is summarised when a Claude Code session ends. Preview what would be sent with:");
+  console.log("\nYour work is summarised when a Claude Code session ends, and about every 30 minutes during a long one.");
+  console.log("Preview what would be sent with:");
   console.log(`  node ${path.join(HOME, "agent-standup.js")} sync --dry-run`);
 }
 
@@ -555,6 +759,10 @@ async function status() {
   console.log(`Connected to ${config.url} as ${me.data.user.name} (${me.data.agent.name}).`);
   console.log(`Registered repositories: ${(me.data.repositories || []).join(", ") || "none"}`);
   console.log(`Session-days synced from this machine (last 30 days): ${Object.keys(state.synced).length}`);
+  const marks = readPrivate();
+  for (const [id, mark] of Object.entries(marks)) {
+    console.log(`Private session: ${id}${mark.cwd ? ` (${mark.cwd})` : ""}${mark.server === true ? "" : " - server not told yet"}`);
+  }
   console.log(`Log: ${LOG}`);
 }
 
@@ -562,11 +770,12 @@ function disconnect() {
   const config = readJson(CONFIG, null);
   installHooks(true);
   if (config) registerMcp(config, true);
-  for (const file of [CONFIG, STATE, LOCK]) {
+  for (const file of [CONFIG, STATE, LOCK, STOPS]) {
     try {
       fs.unlinkSync(file);
     } catch {}
   }
+  // private.json is kept on purpose: connecting again must not sync a session that was marked private.
   console.log("Disconnected: hooks, MCP server and local configuration removed. Revoke the token on the server as well.");
 }
 
@@ -578,6 +787,10 @@ async function main() {
       return connect(args);
     case "sync":
       return sync(args);
+    case "private":
+      return makePrivate(args);
+    case "resume":
+      return resume(args);
     case "briefing":
       return console.log((await briefing(process.cwd())) || "Nothing to report.");
     case "status":
@@ -587,7 +800,7 @@ async function main() {
     case "hook":
       return hook(args._[0]).catch((error) => log(`hook ${args._[0]} failed: ${error.message}`));
     default:
-      console.log("Usage: agent-standup.js <connect|sync|briefing|status|disconnect>  (see the top of this file)");
+      console.log("Usage: agent-standup.js <connect|sync|private|resume|briefing|status|disconnect>  (see the top of this file)");
   }
 }
 
@@ -599,4 +812,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { normalizeRemote, redact, localDate, relativeFiles, parseSummary, claudeCode };
+module.exports = { normalizeRemote, redact, localDate, relativeFiles, parseSummary, claudeCode, dueForStopSync, stopSyncMinutes, installHooks, markPrivate, isPrivate, readPrivate, noteSeen, sessionsIn };

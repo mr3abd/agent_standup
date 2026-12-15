@@ -19,5 +19,22 @@ class CompactsController < ApplicationController
 
   def show
     @compact = Compact.includes(:signals, :alerts).find(params[:id])
+    @removable = removable?(@compact)
+    @session_entries = @compact.user.compacts.where(session_id: @compact.session_id).count
   end
+
+  # Removes the whole session this entry came from and marks it private, so the next sync from
+  # the developer's machine does not bring it back.
+  def destroy
+    compact = Compact.find(params[:id])
+    return redirect_to(compact_path(compact), alert: "Only #{compact.user.name} or an admin can remove this entry.") unless removable?(compact)
+
+    result = Compacts::Withdraw.new(user: compact.user, session_id: compact.session_id).call
+    notice = "Removed #{helpers.pluralize(result.entries, "entry")} from that session"
+    notice += " and #{helpers.pluralize(result.alerts, "alert")} raised from it" if result.alerts.positive?
+    redirect_to compacts_path, notice: "#{notice}. The session is now private and will not be synced again."
+  end
+
+  private
+    def removable?(compact) = compact.user_id == current_user.id || current_user.admin?
 end

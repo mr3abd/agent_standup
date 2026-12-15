@@ -160,18 +160,46 @@ shown once in a terminal. It needs Node.js 18+ and the `claude` command.
 
 The command downloads one dependency-free script to `~/.agent-standup/`, then:
 
-- adds two Claude Code hooks to `~/.claude/settings.json` (a backup is kept next to it):
-  `SessionEnd` sends the entry, `SessionStart` prints the briefing into the agent's context
+- adds three Claude Code hooks to `~/.claude/settings.json` (a backup is kept next to it):
+  `SessionEnd` sends the entry, `Stop` keeps a long-running session in sync (at most once every
+  30 minutes per session), and `SessionStart` catches up on anything missed and prints the
+  briefing into the agent's context
 - registers the `agent-standup` MCP server for the agent
 
 The page turns green when the first entry arrives. After that there is nothing to remember:
-entries are sent when a Claude Code session ends.
+entries are sent when a Claude Code session ends, and during a long session after a finished
+turn. Each sync is one call to the developer's own Claude. To change the 30-minute interval, set
+`"stopSyncMinutes"` in `~/.agent-standup/config.json` (`0` turns mid-session syncs off).
 
 ```bash
 node ~/.agent-standup/agent-standup.js sync --dry-run   # preview exactly what would be sent
 node ~/.agent-standup/agent-standup.js status
 node ~/.agent-standup/agent-standup.js disconnect       # remove hooks, MCP server and config
 ```
+
+**Keeping a session out of the stand-up.** If a session is personal, or something sensitive was
+pasted into it by mistake, the developer marks it private:
+
+```bash
+node ~/.agent-standup/agent-standup.js private   # the most recent session in this folder
+node ~/.agent-standup/agent-standup.js resume    # let it be synced again
+AGENT_STANDUP_PRIVATE=1 claude                   # start a session that is private from the first message
+```
+
+Inside Claude Code, type `! node ~/.agent-standup/agent-standup.js private` to mark the session
+you are in. The command prints which session it marked; pass `--session <id>` to choose another.
+
+The same can be done from the browser: open the entry under **Activity** and click **Remove and
+make private** (shown to the entry's owner and to admins).
+
+- A private session is never summarised or sent, by any trigger.
+- Entries it already sent are deleted from the server, together with any alert raised from them,
+  and the stand-up digest for that day is rewritten without them.
+- The server remembers the mark and refuses later pushes for that session, from any machine.
+- After `resume`, the whole session is synced again, including the work done while it was
+  private. To keep that part out for good, leave the session private and start a new one.
+- A webhook notification that was already sent cannot be taken back, and the transcript stays
+  on the developer's machine. If a real secret was exposed, rotate it.
 
 Admins see every connected agent, when it last synced, and can revoke any of them under
 **Admin → Agents**.
@@ -245,7 +273,8 @@ repository.
 | Topic tags | Secrets (keys, tokens and passwords are redacted before sending) |
 
 Only repositories an admin registered are synced. Work anywhere else is skipped on the
-developer's machine, and the server refuses it as well.
+developer's machine, and the server refuses it as well. A developer can also mark any single
+session private, which removes what it already sent (see "Keeping a session out of the stand-up").
 
 ## How overlap is found
 

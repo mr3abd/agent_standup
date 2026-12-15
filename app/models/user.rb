@@ -5,6 +5,7 @@ class User < ApplicationRecord
   has_many :sessions, dependent: :destroy
   has_many :agents, dependent: :destroy
   has_many :compacts, dependent: :destroy
+  has_many :private_sessions, dependent: :delete_all
   belongs_to :squad, optional: true
 
   generates_token_for :invitation, expires_in: 14.days do

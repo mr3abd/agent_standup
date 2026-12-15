@@ -3,6 +3,17 @@
 <% end %>
 <div class="max-w-3xl space-y-4">
   <%= render "compacts/compact", compact: @compact %>
+  <% if @removable %>
+    <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+      <p class="max-w-xl text-sm text-slate-600">
+        Should this session not be here? Removing it deletes
+        <%= @session_entries > 1 ? "all #{@session_entries} entries from this session" : "this entry" %>
+        and any alert raised from it, and marks the session private so it is not synced again.
+      </p>
+      <%= button_to "Remove and make private", compact_path(@compact), method: :delete, class: "btn btn-danger",
+            form: { data: { turbo_confirm: "Remove this session from the stand-up? This cannot be undone from here." } } %>
+    </div>
+  <% end %>
   <% if @compact.alerts.any? %>
     <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Alerts that mention this entry</h2>
     <div class="space-y-3"><%= render partial: "alerts/alert", collection: @compact.alerts %></div>

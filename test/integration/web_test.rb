@@ -159,4 +159,28 @@ class WebTest < ActionDispatch::IntegrationTest
 
     assert_enqueued_with(job: RunStandupJob) { post run_standup_admin_settings_path }
   end
+  test "the owner or an admin can remove an entry, which makes its session private" do
+    complete_setup!
+    omar, sara = create_person("Omar", squad: "Teachers"), create_person("Sara", squad: "Payments")
+    entry = create_compact(omar, product: "Pasted something sensitive")
+    agent = omar.agents.create!(name: "Omar · Claude Code")
+
+    sign_in sara
+    get compact_path(entry)
+    assert_select "form[action=?]", compact_path(entry), count: 0
+    delete compact_path(entry)
+    assert_redirected_to compact_path(entry)
+    assert Compact.exists?(entry.id), "someone else cannot remove it"
+
+    sign_in omar
+    get compact_path(entry)
+    assert_select "form[action=?] button", compact_path(entry), text: "Remove and make private"
+    delete compact_path(entry)
+    assert_redirected_to compacts_path
+    assert_not Compact.exists?(entry.id)
+
+    post "/api/v1/compacts", params: { session_id: entry.session_id, work_date: entry.work_date.iso8601, repository_remote: entry.repository.remote_url,
+                                        product_summary: "again" }, headers: { "Authorization" => "Bearer #{agent.plain_token}" }, as: :json
+    assert_equal "session_private", response.parsed_body["error"], "the next sync from the machine is refused"
+  end
 end
