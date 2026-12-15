@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -92,6 +92,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
     t.index ["squad_id"], name: "index_compacts_on_squad_id"
     t.index ["user_id"], name: "index_compacts_on_user_id"
     t.index ["work_date"], name: "index_compacts_on_work_date"
+  end
+
+  create_table "private_sessions", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "session_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "session_id"], name: "index_private_sessions_on_user_id_and_session_id", unique: true
+    t.index ["user_id"], name: "index_private_sessions_on_user_id"
   end
 
   create_table "repositories", force: :cascade do |t|
@@ -355,6 +364,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
   add_foreign_key "compacts", "repositories", on_delete: :nullify
   add_foreign_key "compacts", "squads", on_delete: :nullify
   add_foreign_key "compacts", "users"
+  add_foreign_key "private_sessions", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

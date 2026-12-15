@@ -10,7 +10,7 @@ Rails.application.routes.draw do
 
   resources :alerts, only: %i[index show update]
   resources :standups, only: %i[index show], param: :date
-  resources :compacts, only: %i[index show], path: "activity"
+  resources :compacts, only: %i[index show destroy], path: "activity"
   resources :agents, only: %i[index new create show destroy] do
     member do
       post :regenerate
@@ -33,6 +33,8 @@ Rails.application.routes.draw do
     namespace :v1 do
       get "me", to: "me#show"
       resources :compacts, only: :create
+      post "private_sessions", to: "private_sessions#create"
+      delete "private_sessions", to: "private_sessions#destroy"
       get "briefing", to: "briefings#show"
       get "search", to: "searches#show"
     end

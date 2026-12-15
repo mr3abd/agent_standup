@@ -15,6 +15,10 @@ module Compacts
     end
 
     def call
+      if @agent.user.private_sessions.exists?(session_id: session_id)
+        raise Rejected.new(:session_private, "This session was marked private and is not synced")
+      end
+
       repository = find_repository
       compact = Compact.find_or_initialize_by(session_id: session_id, work_date: work_date)
       if compact.persisted? && compact.user_id != @agent.user_id

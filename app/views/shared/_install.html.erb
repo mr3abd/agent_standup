@@ -9,9 +9,10 @@
     </div>
   </div>
   <ul class="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-600">
-    <li>Adds two Claude Code hooks: one sends a short summary when a session ends, one shows the stand-up briefing when a session starts.</li>
+    <li>Adds three Claude Code hooks: one sends a short summary when a session ends, one keeps a long session in sync about every 30 minutes, and one shows the stand-up briefing when a session starts.</li>
     <li>Registers the <code>agent-standup</code> MCP server so the agent can check for overlapping work before it starts.</li>
     <li>Summaries are written on this machine. Transcripts and code never leave it, and only registered repositories are synced.</li>
+    <li>To keep a session out, run <code>node ~/.agent-standup/agent-standup.js private</code>. It stops syncing that session and removes anything it already sent.</li>
   </ul>
 <% end %>
 <%= render "agents/status", agent: agent %>
