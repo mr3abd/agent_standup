@@ -64,7 +64,7 @@ end
 
 gem "langchainrb", "~> 0.19.5"
 gem "neighbor"
-gem "mcp", "~> 1.13"
+gem "mcp", "~> 1.14"
 gem "faraday", "~> 2.16"
 
 gem "ruby-anthropic", "~> 0.4.2"
