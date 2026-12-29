@@ -195,7 +195,7 @@ GEM
       net-smtp
     marcel (1.2.1)
     matrix (0.4.3)
-    mcp (1.13.1)
+    mcp (1.15.0)
       json_schemer (>= 2.4)
     mini_mime (1.1.5)
     minitest (6.1.0)
@@ -322,7 +322,7 @@ GEM
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    regexp_parser (2.13.4)
+    regexp_parser (2.14.0)
     reline (0.8.0)
       io-console (~> 0.9)
     rexml (3.4.8)
@@ -463,7 +463,7 @@ DEPENDENCIES
   importmap-rails
   kamal
   langchainrb (~> 0.19.5)
-  mcp (~> 1.13)
+  mcp (~> 1.15)
   neighbor
   openid_connect (~> 2.5)
   pg (~> 1.1)
