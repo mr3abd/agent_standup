@@ -126,8 +126,10 @@ class WebTest < ActionDispatch::IntegrationTest
 
     get alerts_path
     assert_includes response.body, alert.title
+    assert_select "p", text: "1 alert"
     get alerts_path(kind: "conflict")
     assert_includes response.body, "No alerts match these filters"
+    assert_select "p", text: /\d+ alerts?\z/, count: 0
     get alerts_path(squad_id: Squad.find_by!(name: "Teachers").id, scope: "cross_squad", kind: "duplicate")
     assert_includes response.body, alert.title
 
