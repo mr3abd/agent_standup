@@ -114,6 +114,50 @@ class WebTest < ActionDispatch::IntegrationTest
     assert_nil Agent.authenticate(plain)
   end
 
+  test "an alert can be snoozed and unsnoozed" do
+    complete_setup!
+    admin = create_person("Boss", role: "admin")
+    ahmed, omar = create_person("Ahmed", squad: "Students"), create_person("Omar", squad: "Teachers")
+    create_compact(ahmed, artifacts: %w[BulkUpload::Importer], topics: %w[bulk-upload csv-import])
+    create_compact(omar, artifacts: %w[BulkUpload::Importer], topics: %w[bulk-upload csv-import])
+    Standups::Runner.new(date: TODAY, client: FakeLlm.new, notify: false).call
+    alert = Alert.sole
+    sign_in admin
+
+    get alert_path(alert)
+    assert_select "form[action='#{snooze_alert_path(alert)}'] button", text: "1 week"
+    assert_select "a.nav-link span.badge", text: "1"
+
+    post snooze_alert_path(alert), params: { days: 5 }
+    assert_not alert.reload.snoozed?, "only the offered lengths are accepted"
+
+    post snooze_alert_path(alert), params: { days: 7 }
+    assert_redirected_to alert_path(alert)
+    assert alert.reload.snoozed?
+
+    get alert_path(alert)
+    assert_includes response.body, "Snoozed until"
+    assert_select "button", text: "Unsnooze"
+    assert_select "a.nav-link span.badge", count: 0
+
+    get alerts_path
+    assert_includes response.body, "No active alerts"
+    get alerts_path(status: "snoozed")
+    assert_includes response.body, alert.title
+    assert_includes response.body, "Snoozed until"
+
+    delete snooze_alert_path(alert)
+    assert_not alert.reload.snoozed?
+    get alerts_path
+    assert_includes response.body, alert.title
+
+    alert.update!(status: "resolved")
+    post snooze_alert_path(alert), params: { days: 1 }
+    assert_nil alert.reload.snoozed_until
+    get alert_path(alert)
+    assert_select "button", text: "1 week", count: 0
+  end
+
   test "alerts can be filtered and handled" do
     complete_setup!
     admin = create_person("Boss", role: "admin")

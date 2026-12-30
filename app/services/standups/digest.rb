@@ -11,7 +11,7 @@ module Standups
                "#{@standup.stat(:alerts_new)} new alerts, #{@standup.stat(:alerts_updated)} seen again."
       lines << ""
 
-      alerts = @standup.alerts.active.by_priority.includes(compacts: %i[user squad])
+      alerts = @standup.alerts.needing_attention.by_priority.includes(compacts: %i[user squad])
       if alerts.any?
         lines << "## Alerts"
         alerts.each do |alert|

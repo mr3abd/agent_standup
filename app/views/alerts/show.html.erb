@@ -3,7 +3,7 @@
 <% end %>
 
 <div class="mb-4 flex flex-wrap items-center gap-2">
-  <%= severity_badge(@alert.severity) %> <%= kind_badge(@alert) %> <%= badge(@alert.scope_label, "bg-slate-100 text-slate-700") %> <%= status_badge(@alert.status) %>
+  <%= severity_badge(@alert.severity) %> <%= kind_badge(@alert) %> <%= badge(@alert.scope_label, "bg-slate-100 text-slate-700") %> <%= status_badge(@alert.status) %> <%= snooze_badge(@alert) %>
   <span class="text-xs text-slate-500">
     First raised <%= @alert.created_at.to_date.to_fs(:long) %><%= ", last seen #{ago(@alert.last_seen_at)}" if @alert.last_seen_at %> ·
     <%= @alert.judged_by == "llm" ? "assessed by the LLM" : "found by matching rules" %>
@@ -52,6 +52,23 @@
         <%= form.text_area :note, rows: 4, class: "input", placeholder: "What was agreed?" %>
       </div>
       <%= form.submit "Save", class: "btn btn-primary" %>
+    <% end %>
+
+    <% if @alert.active? %>
+      <div class="mt-5 border-t border-slate-200 pt-4">
+        <h2 class="mb-2 text-sm font-semibold text-slate-900">Snooze</h2>
+        <% if @alert.snoozed? %>
+          <p class="mb-3 text-sm text-slate-700">Snoozed until <%= snooze_date(@alert) %>. It comes back to the Active list by itself.</p>
+          <%= button_to "Unsnooze", snooze_alert_path(@alert), method: :delete, class: "btn" %>
+        <% else %>
+          <p class="hint mb-3">Put this alert away for now. It comes back to the Active list by itself.</p>
+          <div class="flex flex-wrap gap-2">
+            <% Alert::SNOOZE_DAYS.each do |days, label| %>
+              <%= button_to label, snooze_alert_path(@alert), params: { days: days }, class: "btn" %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
     <% end %>
   </div>
 </div>

@@ -15,6 +15,8 @@ module ApplicationHelper
   def severity_badge(severity) = badge(severity.capitalize, SEVERITY_CLASSES.fetch(severity, SEVERITY_CLASSES["low"]))
   def kind_badge(alert) = badge(alert.kind_label, KIND_CLASSES.fetch(alert.kind, "bg-slate-100 text-slate-700"))
   def status_badge(status) = badge(status.to_s.humanize, STATUS_CLASSES.fetch(status.to_s, "bg-slate-100 text-slate-700"))
+  def snooze_date(alert) = alert.snoozed_until.in_time_zone(setting.timezone).to_date.to_fs(:long)
+  def snooze_badge(alert) = (badge("Snoozed until #{snooze_date(alert)}", "bg-slate-200 text-slate-700") if alert.snoozed?)
 
   # Says where an entry came from. A pull request entry links to the pull request itself.
   def source_badge(compact)

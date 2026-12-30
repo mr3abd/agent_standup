@@ -8,7 +8,7 @@ class StandupNotifier
   end
 
   def alerts
-    @alerts ||= @standup.alerts.active.by_priority.includes(compacts: %i[user squad]).to_a
+    @alerts ||= @standup.alerts.needing_attention.by_priority.includes(compacts: %i[user squad]).to_a
   end
 
   def deliver

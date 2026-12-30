@@ -10,7 +10,7 @@
         <% end %>
 
         <nav class="space-y-0.5">
-          <%= nav_link "Alerts", alerts_path, active: controller_name == "alerts", count: Alert.active.count %>
+          <%= nav_link "Alerts", alerts_path, active: controller_name == "alerts", count: Alert.needing_attention.count %>
           <%= nav_link "Stand-ups", standups_path, active: controller_name == "standups" %>
           <%= nav_link "Activity", compacts_path, active: controller_name == "compacts" %>
           <%= nav_link "My agents", agents_path, active: controller_path == "agents" %>
