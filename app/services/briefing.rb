@@ -10,7 +10,7 @@ class Briefing
   end
 
   def alerts
-    @alerts ||= Alert.active.for_user(@user.id).by_priority.includes(compacts: %i[user squad repository signals]).limit(5).to_a
+    @alerts ||= Alert.needing_attention.for_user(@user.id).by_priority.includes(compacts: %i[user squad repository signals]).limit(5).to_a
   end
 
   def nearby

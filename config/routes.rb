@@ -8,7 +8,12 @@ Rails.application.routes.draw do
   resource :setup, only: %i[show update], controller: "setup"
   resources :invitations, only: %i[show update], param: :token
 
-  resources :alerts, only: %i[index show update]
+  resources :alerts, only: %i[index show update] do
+    member do
+      post :snooze
+      delete :snooze, action: :unsnooze
+    end
+  end
   resources :standups, only: %i[index show], param: :date
   resources :compacts, only: %i[index show destroy], path: "activity"
   resources :agents, only: %i[index new create show destroy] do

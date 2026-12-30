@@ -10,6 +10,7 @@ class Alert < ApplicationRecord
   SCOPES = { "same_squad" => "Same squad", "cross_squad" => "Across squads" }.freeze
   STATUSES = %w[open acknowledged resolved dismissed].freeze
   ACTIVE_STATUSES = %w[open acknowledged].freeze
+  SNOOZE_DAYS = { 1 => "1 day", 3 => "3 days", 7 => "1 week" }.freeze
 
   belongs_to :standup, optional: true
   belongs_to :owner, class_name: "User", optional: true
@@ -21,8 +22,12 @@ class Alert < ApplicationRecord
   validates :severity, inclusion: { in: SEVERITIES }
   validates :scope, inclusion: { in: SCOPES.keys }
   validates :status, inclusion: { in: STATUSES }
+  validate :only_active_alerts_are_snoozed
 
   scope :active, -> { where(status: ACTIVE_STATUSES) }
+  scope :snoozed, -> { active.where(snoozed_until: Time.current..) }
+  # Active and not put away: what the alerts page, the badge, the digest and the briefing show.
+  scope :needing_attention, -> { active.where("alerts.snoozed_until IS NULL OR alerts.snoozed_until < ?", Time.current) }
   scope :by_priority, -> {
     order(Arel.sql("CASE alerts.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END"), last_seen_at: :desc, id: :desc)
   }
@@ -38,8 +43,9 @@ class Alert < ApplicationRecord
     scope = scope.for_squad(params[:squad_id]) if params[:squad_id].present?
     case params[:status]
     when "all" then scope
+    when "snoozed" then scope.snoozed
     when *STATUSES then scope.where(status: params[:status])
-    else scope.active
+    else scope.needing_attention
     end
   end
 
@@ -49,6 +55,9 @@ class Alert < ApplicationRecord
   end
 
   def active? = ACTIVE_STATUSES.include?(status)
+  def snoozed? = active? && snoozed_until.present? && snoozed_until.future?
+  def snooze!(days) = update!(snoozed_until: Integer(days).days.from_now)
+  def unsnooze! = update!(snoozed_until: nil)
   def kind_label = KINDS.fetch(kind, kind)
   def scope_label = SCOPES.fetch(scope, scope)
   def people = compacts.map(&:user).uniq
@@ -61,4 +70,9 @@ class Alert < ApplicationRecord
       people: people.map(&:name), squads: squads.map(&:name)
     }.compact_blank
   end
+
+  private
+    def only_active_alerts_are_snoozed
+      errors.add(:base, "Only an open or acknowledged alert can be snoozed") if snoozed_until_changed? && snoozed_until.present? && !active?
+    end
 end

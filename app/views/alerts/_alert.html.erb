@@ -5,6 +5,7 @@
     <%= kind_badge(alert) %>
     <%= badge(alert.scope_label, "bg-slate-100 text-slate-700") %>
     <%= status_badge(alert.status) unless alert.status == "open" %>
+    <%= snooze_badge(alert) %>
     <span class="ml-auto text-xs text-slate-500"><%= ago(alert.last_seen_at || alert.created_at) %></span>
   </div>
   <p class="mt-2 font-medium text-slate-900"><%= alert.title %></p>
